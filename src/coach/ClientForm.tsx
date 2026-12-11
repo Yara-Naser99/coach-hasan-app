@@ -2,18 +2,48 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { dictFor, useI18n, type Key } from '../lib/i18n';
-import { addDaysIso, addMonthIso, buildPhone, COUNTRIES, dmy, firstName, fromMinor, parseDmy, splitPhone, todayIso, toMinor } from '../lib/format';
-import { Header, type Client, type Settings } from './common';
+import { addDaysIso, addMonthIso, buildPhone, dmy, firstName, fromMinor, parseDmy, splitPhone, todayIso, toMinor } from '../lib/format';
+import { Header, Sheet, type Client, type Settings } from './common';
+import { ALL_COUNTRIES, DEFAULT_ISO } from '../lib/countries';
 
 const Segs = ({ value, onChange, options }: { value: string; onChange: (v: any) => void; options: [string, string][] }) => (
   <div className="segs">{options.map(([v, l]) => <button type="button" key={v} className={'seg' + (v === value ? ' on' : '')} onClick={() => onChange(v)}>{l}</button>)}</div>
 );
 
-function PhoneField({ cc, num, setCc, setNum, label, ph }: { cc: string; num: string; setCc: (v: string) => void; setNum: (v: string) => void; label: string; ph: string }) {
+function CountryPicker({ iso, setIso }: { iso: string; setIso: (v: string) => void }) {
+  const { t, lang } = useI18n();
+  const [open, setOpen] = useState(false); const [q, setQ] = useState('');
+  const cur = ALL_COUNTRIES.find((c) => c.iso === iso)!;
+  const needle = q.trim().toLowerCase().replace(/^\+/, '');
+  const list = ALL_COUNTRIES.filter((c) => !needle || c.en.toLowerCase().includes(needle) || c.ar.includes(needle) || c.cc.startsWith(needle) || c.iso.toLowerCase() === needle);
+  return (
+    <>
+      <button type="button" className="in2 ccbtn" aria-label={t('countryCode')} onClick={() => { setQ(''); setOpen(true); }}>
+        <span>{cur.flag} +{cur.cc}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2F6FED" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      {open && (
+        <Sheet onClose={() => setOpen(false)}>
+          <div className="row"><h2 className="stitle">{t('countryCode')}</h2><button type="button" className="scancel" onClick={() => setOpen(false)}>{t('close')}</button></div>
+          <input className="in2" type="search" autoFocus onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} placeholder={t("searchCountry")} aria-label={t('searchCountry')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="cclist">
+            {list.map((c) => (
+              <button type="button" key={c.iso} className={'ccrow' + (c.iso === iso ? ' on' : '')} onClick={() => { setIso(c.iso); setOpen(false); }}>
+                <span>{c.flag} {lang === 'ar' ? c.ar : c.en}</span><span className="mutc" dir="ltr">+{c.cc}</span>
+              </button>
+            ))}
+            {list.length === 0 && <p className="mutc" style={{ padding: 12, textAlign: 'center' }}>{t('noCountry')}</p>}
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+function PhoneField({ iso, num, setIso, setNum, label }: { iso: string; num: string; setIso: (v: string) => void; setNum: (v: string) => void; label: string }) {
   return (
     <div className="fld2"><label htmlFor="ph">{label}</label>
       <div className="phonerow" dir="ltr">
-        <select className="in2" aria-label="Country code" value={cc} onChange={(e) => setCc(e.target.value)}>{COUNTRIES.map((c) => <option key={c.cc} value={c.cc}>{c.label}</option>)}</select>
+        <CountryPicker iso={iso} setIso={setIso} />
         <input id="ph" className="in2" type="tel" inputMode="tel" placeholder={label} value={num} onChange={(e) => setNum(e.target.value)} autoComplete="off" />
       </div>
     </div>
@@ -24,7 +54,7 @@ export default function ClientForm({ edit = false }: { edit?: boolean }) {
   const { t, lang: ui } = useI18n();
   const nav = useNavigate(); const { id } = useParams();
   const [s, setS] = useState<Settings | null>(null);
-  const [name, setName] = useState(''); const [cc, setCc] = useState('970'); const [num, setNum] = useState('');
+  const [name, setName] = useState(''); const [iso, setIso] = useState(DEFAULT_ISO); const [num, setNum] = useState('');
   const [lang, setLang] = useState<'en' | 'ar'>(ui);
   const [gym, setGym] = useState(''); const [type, setType] = useState('');
   const [currency, setCurrency] = useState<'ILS' | 'USD'>('ILS');
@@ -41,7 +71,7 @@ export default function ClientForm({ edit = false }: { edit?: boolean }) {
       if (edit) {
         const r = await api('/api/coach/clients/' + id); if (!r.ok) return nav('/coach/clients');
         const c: Client = r.data; setClient(c); setName(c.name); setGym(c.gym_id); setCurrency(c.currency);
-        const sp = splitPhone(c.phone); setCc(sp.cc); setNum(sp.national);
+        const sp = splitPhone(c.phone); setIso(sp.iso); setNum(sp.national);
       } else {
         setGym(gyms[0]?.id ?? ''); setType(types[0]?.id ?? ''); setCurrency(set.default_currency);
         if (types[0]) setPrice(fromMinor(types[0].price_minor));
@@ -53,7 +83,7 @@ export default function ClientForm({ edit = false }: { edit?: boolean }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault(); setErr('');
-    const phone = buildPhone(cc, num);
+    const phone = buildPhone(ALL_COUNTRIES.find((c) => c.iso === iso)!.cc, num);
     if (edit) {
       setBusy(true);
       const r = await api('/api/coach/clients/' + id, { name, phone, currency, gym_id: gym });
@@ -79,7 +109,7 @@ export default function ClientForm({ edit = false }: { edit?: boolean }) {
       <div className="cmain">
         <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em' }}>{t(edit ? 'editClientTitle' : 'addClientTitle')}</h1>
         <div className="fld2"><label htmlFor="n">{t('name')}</label><input id="n" className="in2" placeholder={t('name')} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" required /></div>
-        <PhoneField cc={cc} num={num} setCc={setCc} setNum={setNum} label={t('phone')} ph={t('phonePh')} />
+        <PhoneField iso={iso} num={num} setIso={setIso} setNum={setNum} label={t('phone')} />
         {!edit && <div className="fld2"><label>{t('clientLang')}</label><Segs value={lang} onChange={setLang} options={[['en', 'English'], ['ar', 'عربي']]} /></div>}
         <div className="row" style={{ alignItems: 'flex-start' }}>
           <div className="fld2"><label htmlFor="g">{t('gym')}</label><select id="g" className="in2" value={gym} onChange={(e) => setGym(e.target.value)}>{gyms.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></div>

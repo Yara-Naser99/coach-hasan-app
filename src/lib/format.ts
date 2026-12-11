@@ -1,4 +1,5 @@
 import type { Lang } from './i18n';
+import { ALL_COUNTRIES, DEFAULT_ISO } from './countries';
 const TZ = 'Asia/Hebron';
 
 export const SYMBOL: Record<string, string> = { ILS: '₪', USD: '$' };
@@ -47,16 +48,10 @@ export function daysText(n: number, lang: Lang) {
 
 export const firstName = (name: string) => name.trim().split(/\s+/)[0];
 
-export const COUNTRIES = [
-  { cc: '970', label: '🇵🇸 +970' }, { cc: '972', label: '🇮🇱 +972' }, { cc: '962', label: '🇯🇴 +962' }, { cc: '20', label: '🇪🇬 +20' },
-  { cc: '966', label: '🇸🇦 +966' }, { cc: '971', label: '🇦🇪 +971' }, { cc: '961', label: '🇱🇧 +961' }, { cc: '963', label: '🇸🇾 +963' },
-  { cc: '964', label: '🇮🇶 +964' }, { cc: '965', label: '🇰🇼 +965' }, { cc: '974', label: '🇶🇦 +974' }, { cc: '968', label: '🇴🇲 +968' },
-  { cc: '212', label: '🇲🇦 +212' }, { cc: '213', label: '🇩🇿 +213' }, { cc: '216', label: '🇹🇳 +216' }, { cc: '90', label: '🇹🇷 +90' },
-  { cc: '44', label: '🇬🇧 +44' }, { cc: '49', label: '🇩🇪 +49' }, { cc: '33', label: '🇫🇷 +33' }, { cc: '1', label: '🇺🇸 +1' },
-];
 export const buildPhone = (cc: string, national: string) => cc + national.replace(/\D/g, '').replace(/^0+/, '');
 export function splitPhone(full: string) {
-  const hit = [...COUNTRIES].sort((a, b) => b.cc.length - a.cc.length).find((c) => full.startsWith(c.cc));
-  return hit ? { cc: hit.cc, national: full.slice(hit.cc.length) } : { cc: '970', national: full };
+  const hit = ALL_COUNTRIES.filter((c) => c.primary).sort((a, b) => b.cc.length - a.cc.length).find((c) => full.startsWith(c.cc));
+  const home = ALL_COUNTRIES.find((c) => c.iso === DEFAULT_ISO)!;
+  return hit ? { iso: hit.iso, cc: hit.cc, national: full.slice(hit.cc.length) } : { iso: home.iso, cc: home.cc, national: full };
 }
 export function whatsapp(phone: string, message: string) { return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`; }
