@@ -74,7 +74,6 @@ async function addClient(b: any) {
   if (!name) return bad('name_required');
   if (!phone) return bad('phone_invalid');
   if (!['ar', 'en'].includes(b.lang)) return bad('lang_invalid');
-  if (!['ILS', 'USD'].includes(b.currency)) return bad('currency_invalid');
   if (!UUID.test(b.gym_id ?? '') || !UUID.test(b.package_type_id ?? '')) return bad('choice_required');
   if (!intIn(b.price_minor, 0, 100_000_000) || !intIn(b.first_payment_minor, 0, 100_000_000)) return bad('amount_invalid');
   if (b.first_payment_minor > b.price_minor) return bad('payment_exceeds_price');
@@ -83,7 +82,7 @@ async function addClient(b: any) {
   const type = (await sql`SELECT id, name, classes FROM package_types WHERE id = ${b.package_type_id} AND active`)[0];
   if (!gym || !type) return bad('choice_invalid');
 
-  const created = await sql`INSERT INTO clients (name, phone, lang, currency, gym_id) VALUES (${name}, ${phone}, ${b.lang}, ${b.currency}, ${gym.id}) RETURNING id`;
+  const created = await sql`INSERT INTO clients (name, phone, lang, currency, gym_id) VALUES (${name}, ${phone}, ${b.lang}, 'ILS', ${gym.id}) RETURNING id`;
   const id = created[0].id;
   try {
     const pkg = await sql`INSERT INTO packages (client_id, type_id, classes_total, price_minor, starts_on)
@@ -153,13 +152,10 @@ async function editClient(id: string, b: any) {
   const name = text(b.name, 80), phone = parsePhone(b.phone);
   if (!name) return bad('name_required');
   if (!phone) return bad('phone_invalid');
-  if (!['ILS', 'USD'].includes(b.currency)) return bad('currency_invalid');
   if (!UUID.test(b.gym_id ?? '')) return bad('choice_required');
   if (!(await sql`SELECT 1 FROM gyms WHERE id = ${b.gym_id}`).length) return bad('choice_invalid');
-  const cur = (await sql`SELECT currency, EXISTS (SELECT 1 FROM payments WHERE client_id = ${id} AND voided_at IS NULL) AS has_payments FROM clients WHERE id = ${id}`)[0];
-  if (!cur) return bad('not_found', 404);
-  if (cur.has_payments && cur.currency !== b.currency) return bad('currency_locked');
-  const r = await sql`UPDATE clients SET name = ${name}, phone = ${phone}, currency = ${b.currency}, gym_id = ${b.gym_id} WHERE id = ${id} RETURNING id`;
+  if (!(await sql`SELECT 1 FROM clients WHERE id = ${id}`).length) return bad('not_found', 404);
+  const r = await sql`UPDATE clients SET name = ${name}, phone = ${phone}, gym_id = ${b.gym_id} WHERE id = ${id} RETURNING id`;
   return r.length ? json({ ok: true }) : bad('not_found', 404);
 }
 
@@ -177,14 +173,10 @@ async function settings() {
   const s = Object.fromEntries(rows.map((r: any) => [r.key, r.value]));
   const gyms = await sql`SELECT id, name, logo_url, active FROM gyms ORDER BY name`;
   const types = await sql`SELECT id, name, classes, price_minor, active FROM package_types ORDER BY name`;
-  return json({ default_currency: s.default_currency, auto_confirm_hours: Number(s.auto_confirm_hours), gyms, package_types: types });
+  return json({ auto_confirm_hours: Number(s.auto_confirm_hours), gyms, package_types: types });
 }
 
 async function patchSettings(b: any) {
-  if (b.default_currency !== undefined) {
-    if (!['ILS', 'USD'].includes(b.default_currency)) return bad('currency_invalid');
-    await sql`UPDATE settings SET value = ${b.default_currency} WHERE key = 'default_currency'`;
-  }
   if (b.auto_confirm_hours !== undefined) {
     if (!intIn(b.auto_confirm_hours, 1, 720)) return bad('hours_invalid');
     await sql`UPDATE settings SET value = ${String(b.auto_confirm_hours)} WHERE key = 'auto_confirm_hours'`;

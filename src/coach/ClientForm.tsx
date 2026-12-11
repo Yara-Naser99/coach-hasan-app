@@ -57,7 +57,6 @@ export default function ClientForm({ edit = false }: { edit?: boolean }) {
   const [name, setName] = useState(''); const [iso, setIso] = useState(DEFAULT_ISO); const [num, setNum] = useState('');
   const [lang, setLang] = useState<'en' | 'ar'>(ui);
   const [gym, setGym] = useState(''); const [type, setType] = useState('');
-  const [currency, setCurrency] = useState<'ILS' | 'USD'>('ILS');
   const [price, setPrice] = useState(''); const [paid, setPaid] = useState('');
   const [start, setStart] = useState(dmy(todayIso())); const [end, setEnd] = useState(dmy(addMonthIso(todayIso())));
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
@@ -70,23 +69,23 @@ export default function ClientForm({ edit = false }: { edit?: boolean }) {
       const gyms = set.gyms.filter((g) => g.active), types = set.package_types.filter((p) => p.active);
       if (edit) {
         const r = await api('/api/coach/clients/' + id); if (!r.ok) return nav('/coach/clients');
-        const c: Client = r.data; setClient(c); setName(c.name); setGym(c.gym_id); setCurrency(c.currency);
+        const c: Client = r.data; setClient(c); setName(c.name); setGym(c.gym_id);
         const sp = splitPhone(c.phone); setIso(sp.iso); setNum(sp.national);
       } else {
-        setGym(gyms[0]?.id ?? ''); setType(types[0]?.id ?? ''); setCurrency(set.default_currency);
+        setGym(gyms[0]?.id ?? ''); setType(types[0]?.id ?? '');
         if (types[0]) setPrice(fromMinor(types[0].price_minor));
       }
     })();
   }, []);
 
-  const pickType = (v: string) => { setType(v); const p = s?.package_types.find((x) => x.id === v); if (p && currency === s?.default_currency) setPrice(fromMinor(p.price_minor)); };
+  const pickType = (v: string) => { setType(v); const p = s?.package_types.find((x) => x.id === v); if (p) setPrice(fromMinor(p.price_minor)); };
 
   async function submit(e: FormEvent) {
     e.preventDefault(); setErr('');
     const phone = buildPhone(ALL_COUNTRIES.find((c) => c.iso === iso)!.cc, num);
     if (edit) {
       setBusy(true);
-      const r = await api('/api/coach/clients/' + id, { name, phone, currency, gym_id: gym });
+      const r = await api('/api/coach/clients/' + id, { name, phone, gym_id: gym });
       setBusy(false);
       return r.ok ? nav('/coach/clients/' + id) : setErr(t(('err_' + r.data.error) as Key) ?? t('generic'));
     }
@@ -94,7 +93,7 @@ export default function ClientForm({ edit = false }: { edit?: boolean }) {
     if (price_minor === null || first_payment_minor === null) return setErr(t('err_amount_invalid'));
     if (!ms || !me || me <= ms) return setErr(t('err_dates_invalid'));
     setBusy(true);
-    const r = await api('/api/coach/clients', { name, phone, lang, currency, gym_id: gym, package_type_id: type, price_minor, first_payment_minor, membership_starts: ms, membership_ends: me });
+    const r = await api('/api/coach/clients', { name, phone, lang, gym_id: gym, package_type_id: type, price_minor, first_payment_minor, membership_starts: ms, membership_ends: me });
     setBusy(false);
     if (!r.ok) { const k = ('err_' + r.data.error) as Key; return setErr(dictFor(ui, k) || t('generic')); }
     nav('/coach/clients', { state: { invite: { name: name.trim(), phone, lang, path: r.data.invite_path } } });
@@ -115,7 +114,6 @@ export default function ClientForm({ edit = false }: { edit?: boolean }) {
           <div className="fld2"><label htmlFor="g">{t('gym')}</label><select id="g" className="in2" value={gym} onChange={(e) => setGym(e.target.value)}>{gyms.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></div>
           {!edit && <div className="fld2"><label htmlFor="pk">{t('packageType')}</label><select id="pk" className="in2" value={type} onChange={(e) => pickType(e.target.value)}>{types.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>}
         </div>
-        <div className="fld2"><label>{t('currency')}</label><Segs value={currency} onChange={setCurrency} disabled={edit && !!client?.has_payments} options={[['ILS', t('ils')], ['USD', t('usd')]]} />{edit && client?.has_payments && <p className="mutc">{t('currencyLocked')}</p>}</div>
         {!edit && <>
           <div className="row" style={{ alignItems: 'flex-start' }}>
             <div className="fld2"><label htmlFor="pr">{t('price')}</label><input id="pr" className="in2" placeholder={t('price')} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} dir="ltr" /></div>

@@ -58,7 +58,7 @@ test('client page returns package, payments, membership and classes', async () =
 test('add client creates package, payment, membership, history and a one-time setup link', async () => {
   const types = (await get('/api/coach/settings')).package_types;
   const body = { name: 'Test Trainee', phone: '+970 59 123 4567', lang: 'en', gym_id: gyms[0].id, package_type_id: types[0].id,
-    currency: 'ILS', price_minor: 120000, first_payment_minor: 60000, membership_starts: '2026-12-01', membership_ends: '2027-01-01' };
+    price_minor: 120000, first_payment_minor: 60000, membership_starts: '2026-12-01', membership_ends: '2027-01-01' };
   const r = await call('POST', '/api/coach/clients', body, coach);
   assert.equal(r.status, 201);
   const { id, invite_path } = await r.json();
@@ -75,11 +75,11 @@ test('add client creates package, payment, membership, history and a one-time se
 
 test('add client rejects bad input and leaves nothing behind', async () => {
   const types = (await get('/api/coach/settings')).package_types;
-  const ok = { name: 'Bad', phone: '970591234568', lang: 'ar', gym_id: gyms[0].id, package_type_id: types[0].id, currency: 'USD',
+  const ok = { name: 'Bad', phone: '970591234568', lang: 'ar', gym_id: gyms[0].id, package_type_id: types[0].id,
     price_minor: 100000, first_payment_minor: 0, membership_starts: '2026-12-01', membership_ends: '2027-01-01' };
   const before = (await get('/api/coach/clients')).length;
   for (const [patch, err] of [[{ name: ' ' }, 'name_required'], [{ phone: '12' }, 'phone_invalid'], [{ first_payment_minor: 200000 }, 'payment_exceeds_price'],
-    [{ membership_ends: '2026-11-01' }, 'dates_invalid'], [{ membership_starts: '2026-02-30' }, 'dates_invalid'], [{ currency: 'EUR' }, 'currency_invalid'],
+    [{ membership_ends: '2026-11-01' }, 'dates_invalid'], [{ membership_starts: '2026-02-30' }, 'dates_invalid'],
     [{ gym_id: 'nope' }, 'choice_required'], [{ gym_id: '00000000-0000-0000-0000-000000000000' }, 'choice_invalid']]) {
     const r = await call('POST', '/api/coach/clients', { ...ok, ...patch }, coach);
     assert.equal(r.status, 400, err); assert.equal((await r.json()).error, err);
@@ -89,7 +89,7 @@ test('add client rejects bad input and leaves nothing behind', async () => {
 
 test('edit, archive keeps the trainee able to log in, restore', async () => {
   const id = ids.newClient;
-  const e = await call('POST', '/api/coach/clients/' + id, { name: 'Renamed', phone: '970591234569', currency: 'ILS', gym_id: gyms[1].id }, coach);
+  const e = await call('POST', '/api/coach/clients/' + id, { name: 'Renamed', phone: '970591234569', gym_id: gyms[1].id }, coach);
   assert.equal(e.status, 200);
   const c = await get('/api/coach/clients/' + id);
   assert.deepEqual([c.name, c.currency, c.gym_id], ['Renamed', 'ILS', gyms[1].id]);
@@ -114,16 +114,15 @@ test('link: new trainees get a setup link, trainees with a login get a reset lin
   assert.deepEqual([info.kind, info.username], ['reset', 'bara']);
 });
 
-test('settings: gyms, package types, currency', async () => {
+test('settings: gyms, package types', async () => {
   assert.equal((await call('POST', '/api/coach/gyms', { name: 'prime' }, coach)).status, 409); // duplicate name, any case
   const g = await (await call('POST', '/api/coach/gyms', { name: 'Gold Gym' }, coach)).json();
   assert.equal((await call('POST', '/api/coach/gyms/' + g.id, { name: 'Gold Gym 2' }, coach)).status, 200);
   const p = await (await call('POST', '/api/coach/package-types', { name: '8-class', classes: 8, price_minor: 90000 }, coach)).json();
   assert.equal((await call('POST', '/api/coach/package-types/' + p.id, { name: '8-class', classes: 0, price_minor: 1 }, coach)).status, 400);
-  assert.equal((await call('POST', '/api/coach/settings', { default_currency: 'USD', auto_confirm_hours: 24 }, coach)).status, 200);
+  assert.equal((await call('POST', '/api/coach/settings', { auto_confirm_hours: 24 }, coach)).status, 200);
   const s = await get('/api/coach/settings');
-  assert.deepEqual([s.default_currency, s.auto_confirm_hours, s.gyms.some((x) => x.name === 'Gold Gym 2')], ['USD', 24, true]);
-  assert.equal((await call('POST', '/api/coach/settings', { default_currency: 'EUR' }, coach)).status, 400);
+  assert.deepEqual([s.auto_confirm_hours, s.gyms.some((x) => x.name === 'Gold Gym 2')], [24, true]);
 });
 
 test('log payment: updates paid/owed, refuses more than owed, a future date, no package, trainees', async () => {
@@ -172,15 +171,11 @@ test('new package adds to the classes left; with none left a fresh package start
   assert.deepEqual([a.classes_total, a.classes_left], [12, 12]);
 });
 
-test('currency is locked once a client has a payment', async () => {
+test('a client with payments and an expired gym membership', async () => {
   const list = await get('/api/coach/clients');
   const yusuf = list.find((c) => c.name === 'Yusuf Amer'); // has payments
-  const gym = (await get('/api/coach/settings')).gyms[0].id;
-  const edit = (id, currency) => call('POST', `/api/coach/clients/${id}`, { name: 'Yusuf Amer', phone: '970591000004', currency, gym_id: gym }, coach);
-  const bad = await edit(yusuf.id, 'USD');
-  assert.equal(bad.status, 400); assert.equal((await bad.json()).error, 'currency_locked');
-  assert.equal((await edit(yusuf.id, 'ILS')).status, 200, 'saving the same currency is fine');
   assert.equal((await get(`/api/coach/clients/${yusuf.id}`)).has_payments, true);
+  assert.equal(yusuf.currency, 'ILS');
   const hamza = list.find((c) => c.name === 'Hamza Odeh');
   const owed = (await get(`/api/coach/clients/${hamza.id}`));
   assert.equal(owed.membership_days_left, -3);

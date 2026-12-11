@@ -25,7 +25,7 @@ function GymSheet({ gym, onClose, onSaved }: { gym: GymRow | null; onClose: () =
   );
 }
 
-function PkgSheet({ pkg, currency, onClose, onSaved }: { pkg: Pkg | null; currency: string; onClose: () => void; onSaved: () => void }) {
+function PkgSheet({ pkg, onClose, onSaved }: { pkg: Pkg | null; onClose: () => void; onSaved: () => void }) {
   const { t } = useI18n(); const [name, setName] = useState(pkg?.name ?? ''); const [classes, setClasses] = useState(String(pkg?.classes ?? 12));
   const [price, setPrice] = useState(pkg ? fromMinor(pkg.price_minor) : '');
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
@@ -42,7 +42,7 @@ function PkgSheet({ pkg, currency, onClose, onSaved }: { pkg: Pkg | null; curren
       <div className="fld2"><label htmlFor="pn">{t('name')}</label><input id="pn" className="in2" value={name} onChange={(e) => setName(e.target.value)} required autoFocus /></div>
       <div className="row" style={{ alignItems: 'flex-start' }}>
         <div className="fld2"><label htmlFor="pc">{t('classesL')}</label><input id="pc" className="in2" inputMode="numeric" value={classes} onChange={(e) => setClasses(e.target.value)} dir="ltr" required /></div>
-        <div className="fld2"><label htmlFor="pp">{t('price')} ({currency === 'USD' ? '$' : '₪'})</label><input id="pp" className="in2" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} dir="ltr" required /></div>
+        <div className="fld2"><label htmlFor="pp">{t('price')} (₪)</label><input id="pp" className="in2" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} dir="ltr" required /></div>
       </div>
       {err && <div className="err" role="alert">{err}</div>}
       <button className="b2 pri" style={{ flex: 'none', minHeight: 52 }} disabled={busy}>{t('savePackage')}</button>
@@ -74,7 +74,7 @@ export default function SettingsPage() {
         </div>
         <div className="card2">
           <div className="row"><h2 className="lbl">{t('packageTypes')}</h2><button className="scancel" style={{ color: '#2F6FED', fontWeight: 600 }} onClick={() => setPkgSheet('new')}>{t('add')}</button></div>
-          {s.package_types.filter((p) => p.active).map((p) => <div className="row" key={p.id}><div><b>{p.name}</b><p className="mutc">{t('classesPrice', { c: p.classes, p: money(p.price_minor, s.default_currency) })}</p></div>
+          {s.package_types.filter((p) => p.active).map((p) => <div className="row" key={p.id}><div><b>{p.name}</b><p className="mutc">{t('classesPrice', { c: p.classes, p: money(p.price_minor, 'ILS') })}</p></div>
             <button className="tag" style={{ border: 0, cursor: 'pointer' }} onClick={() => setPkgSheet(p)}><Pencil />{t('edit')}</button></div>)}
         </div>
         <div className="card2">
@@ -82,15 +82,13 @@ export default function SettingsPage() {
           <div className="row"><span>{t('autoConfirm')}</span>
             <select className="in2" style={{ width: 'auto', minHeight: 40 }} value={s.auto_confirm_hours} onChange={(e) => save({ auto_confirm_hours: Number(e.target.value) })} aria-label={t('autoConfirm')}>
               {[24, 48, 72].map((h) => <option key={h} value={h}>{t('hoursN', { n: h })}</option>)}</select></div>
-          <div className="fld2" style={{ marginTop: 6 }}><label>{t('currency')}</label>
-            <div className="segs">{(['ILS', 'USD'] as const).map((c) => <button key={c} className={'seg' + (s.default_currency === c ? ' on' : '')} onClick={() => save({ default_currency: c })}>{t(c === 'ILS' ? 'ils' : 'usd')}</button>)}</div></div>
         </div>
         <div className="card2"><h2 className="lbl">{t('reminders')}</h2><div className="row"><span className="mutc">{t('remindersNote')}</span><button className="b2 pri" style={{ flex: 'none', minHeight: 40 }} disabled title={t('laterSlice')}>{t('turnOn')}</button></div></div>
         <Link to="/coach/archived" className="card2" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><span>{t('archivedClients')}</span><span className="mutc">{nArch} ›</span></Link>
         <button className="b2" style={{ flex: 'none' }} onClick={async () => { await api('/api/auth/logout', {}); nav('/coach/login', { replace: true }); }}>{t('logOut')}</button>
       </div>
       {gymSheet && <GymSheet gym={gymSheet === 'new' ? null : gymSheet} onClose={() => setGymSheet(null)} onSaved={closeAnd} />}
-      {pkgSheet && <PkgSheet pkg={pkgSheet === 'new' ? null : pkgSheet} currency={s.default_currency} onClose={() => setPkgSheet(null)} onSaved={closeAnd} />}
+      {pkgSheet && <PkgSheet pkg={pkgSheet === 'new' ? null : pkgSheet} onClose={() => setPkgSheet(null)} onSaved={closeAnd} />}
     </>
   );
 }
