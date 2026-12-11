@@ -71,7 +71,7 @@ export function PackageSheet({ client, settings, onClose, onSaved }: { client: C
 type Slot = 'pay' | 'gym' | 'class';
 export function ReminderSheet({ client, onClose }: { client: Client; onClose: () => void }) {
   const { t, lang: ui } = useI18n(); const toast = useToast();
-  const [slot, setSlot] = useState<Slot>(client.owed_minor > 0 ? 'pay' : client.membership_ends ? 'gym' : 'class');
+  const [slot, setSlot] = useState<Slot>('pay');
   const [lang, setLang] = useState<'en' | 'ar'>(client.lang);
   const next = client.classes?.filter((c) => c.status === 'scheduled' && new Date(c.starts_at) > new Date()).sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
   const name = firstName(client.name);
