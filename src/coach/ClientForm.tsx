@@ -6,8 +6,8 @@ import { addDaysIso, addMonthIso, buildPhone, dmy, firstName, fromMinor, parseDm
 import { Header, Sheet, type Client, type Settings } from './common';
 import { ALL_COUNTRIES, DEFAULT_ISO } from '../lib/countries';
 
-const Segs = ({ value, onChange, options }: { value: string; onChange: (v: any) => void; options: [string, string][] }) => (
-  <div className="segs">{options.map(([v, l]) => <button type="button" key={v} className={'seg' + (v === value ? ' on' : '')} onClick={() => onChange(v)}>{l}</button>)}</div>
+const Segs = ({ value, onChange, options, disabled }: { value: string; onChange: (v: any) => void; options: [string, string][]; disabled?: boolean }) => (
+  <div className="segs" style={disabled ? { opacity: 0.55 } : undefined}>{options.map(([v, l]) => <button type="button" key={v} disabled={disabled} className={'seg' + (v === value ? ' on' : '')} onClick={() => onChange(v)}>{l}</button>)}</div>
 );
 
 function CountryPicker({ iso, setIso }: { iso: string; setIso: (v: string) => void }) {
@@ -115,7 +115,7 @@ export default function ClientForm({ edit = false }: { edit?: boolean }) {
           <div className="fld2"><label htmlFor="g">{t('gym')}</label><select id="g" className="in2" value={gym} onChange={(e) => setGym(e.target.value)}>{gyms.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></div>
           {!edit && <div className="fld2"><label htmlFor="pk">{t('packageType')}</label><select id="pk" className="in2" value={type} onChange={(e) => pickType(e.target.value)}>{types.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>}
         </div>
-        <div className="fld2"><label>{t('currency')}</label><Segs value={currency} onChange={setCurrency} options={[['ILS', t('ils')], ['USD', t('usd')]]} /></div>
+        <div className="fld2"><label>{t('currency')}</label><Segs value={currency} onChange={setCurrency} disabled={edit && !!client?.has_payments} options={[['ILS', t('ils')], ['USD', t('usd')]]} />{edit && client?.has_payments && <p className="mutc">{t('currencyLocked')}</p>}</div>
         {!edit && <>
           <div className="row" style={{ alignItems: 'flex-start' }}>
             <div className="fld2"><label htmlFor="pr">{t('price')}</label><input id="pr" className="in2" placeholder={t('price')} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} dir="ltr" /></div>

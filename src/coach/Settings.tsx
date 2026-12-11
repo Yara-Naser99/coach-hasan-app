@@ -27,13 +27,13 @@ function GymSheet({ gym, onClose, onSaved }: { gym: GymRow | null; onClose: () =
 
 function PkgSheet({ pkg, currency, onClose, onSaved }: { pkg: Pkg | null; currency: string; onClose: () => void; onSaved: () => void }) {
   const { t } = useI18n(); const [name, setName] = useState(pkg?.name ?? ''); const [classes, setClasses] = useState(String(pkg?.classes ?? 12));
-  const [price, setPrice] = useState(pkg ? fromMinor(pkg.price_minor) : ''); const [days, setDays] = useState(String(pkg?.valid_days ?? 30));
+  const [price, setPrice] = useState(pkg ? fromMinor(pkg.price_minor) : '');
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   async function save(e: FormEvent) {
     e.preventDefault(); setErr('');
     const pm = toMinor(price); if (pm === null) return setErr(t('err_values_invalid'));
     setBusy(true);
-    const r = await api(pkg ? `/api/coach/package-types/${pkg.id}` : '/api/coach/package-types', { name, classes: Number(classes), price_minor: pm, valid_days: Number(days) }); setBusy(false);
+    const r = await api(pkg ? `/api/coach/package-types/${pkg.id}` : '/api/coach/package-types', { name, classes: Number(classes), price_minor: pm }); setBusy(false);
     if (r.ok) onSaved(); else setErr(t(('err_' + r.data.error) as Key));
   }
   return (
@@ -44,7 +44,6 @@ function PkgSheet({ pkg, currency, onClose, onSaved }: { pkg: Pkg | null; curren
         <div className="fld2"><label htmlFor="pc">{t('classesL')}</label><input id="pc" className="in2" inputMode="numeric" value={classes} onChange={(e) => setClasses(e.target.value)} dir="ltr" required /></div>
         <div className="fld2"><label htmlFor="pp">{t('price')} ({currency === 'USD' ? '$' : '₪'})</label><input id="pp" className="in2" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} dir="ltr" required /></div>
       </div>
-      <div className="fld2"><label htmlFor="pd">{t('validDays')}</label><input id="pd" className="in2" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} dir="ltr" required /></div>
       {err && <div className="err" role="alert">{err}</div>}
       <button className="b2 pri" style={{ flex: 'none', minHeight: 52 }} disabled={busy}>{t('savePackage')}</button>
     </form></Sheet>

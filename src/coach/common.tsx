@@ -75,13 +75,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export type Client = {
   id: string; name: string; phone: string; lang: 'ar' | 'en'; currency: 'ILS' | 'USD'; gym_id: string; gym_name: string;
   has_login: boolean; username: string | null; package_id: string | null; classes_total: number; classes_left: number | null; price_minor: number;
-  paid_minor: number; owed_minor: number; valid_until: string; package_name: string | null; membership_kind: string | null;
+  paid_minor: number; owed_minor: number; has_payments?: boolean; package_name: string | null; membership_kind: string | null;
   membership_starts: string | null; membership_ends: string | null; membership_days_left: number | null;
-  next_package?: { classes_total: number; starts_on: string; name: string | null } | null;
   payments?: { id: string; amount_minor: number; paid_on: string }[]; classes?: { id: string; starts_at: string; status: string }[];
 };
 export type Settings = {
   default_currency: 'ILS' | 'USD'; auto_confirm_hours: number;
   gyms: { id: string; name: string; active: boolean }[];
-  package_types: { id: string; name: string; classes: number; price_minor: number; valid_days: number; active: boolean }[];
+  package_types: { id: string; name: string; classes: number; price_minor: number; active: boolean }[];
 };

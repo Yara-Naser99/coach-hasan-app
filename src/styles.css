@@ -76,3 +76,5 @@ html[dir=rtl] select.in2{background-position:left 14px center}
 .ccrow{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:0 12px;border:0;border-radius:14px;background:transparent;font:inherit;font-size:15px;color:#0F172A;text-align:start;cursor:pointer}
 .ccrow.on{background:#E3EDFF;font-weight:600}
 .ccrow:active{background:#EEF2F9}
+
+.tag.bad{background:#FEE4E2;color:#B42318}

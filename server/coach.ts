@@ -14,7 +14,8 @@ const validDate = (s: unknown) => typeof s === 'string' && ISO.test(s) && !Numbe
 const CLIENT_SELECT = `
   c.id, c.name, c.phone, c.lang, c.currency, c.gym_id, g.name AS gym_name, g.logo_url,
   (c.archived_at IS NOT NULL) AS archived, to_char(c.archived_at AT TIME ZONE $1, 'YYYY-MM-DD') AS archived_on, (c.user_id IS NOT NULL) AS has_login, u.username,
-  p.id AS package_id, p.classes_total, p.price_minor, p.valid_until::text AS valid_until, p.starts_on::text AS package_starts,
+  p.id AS package_id, p.classes_total, p.price_minor, p.starts_on::text AS package_starts,
+  EXISTS (SELECT 1 FROM payments px WHERE px.client_id = c.id AND px.voided_at IS NULL) AS has_payments,
   pt.name AS package_name,
   COALESCE((SELECT sum(amount_minor) FROM payments pay WHERE pay.package_id = p.id AND pay.voided_at IS NULL), 0)::int AS paid_minor,
   (SELECT count(*) FROM classes cl WHERE cl.package_id = p.id AND cl.status IN ('completed','cancelled','no_show'))::int AS classes_used,
@@ -25,7 +26,7 @@ const CLIENT_FROM = `
   FROM clients c
   LEFT JOIN gyms g ON g.id = c.gym_id
   LEFT JOIN users u ON u.id = c.user_id
-  LEFT JOIN LATERAL (SELECT * FROM packages WHERE client_id = c.id ORDER BY (starts_on > (now() AT TIME ZONE $1)::date), starts_on DESC, created_at DESC LIMIT 1) p ON true
+  LEFT JOIN LATERAL (SELECT * FROM packages WHERE client_id = c.id ORDER BY created_at DESC LIMIT 1) p ON true
   LEFT JOIN package_types pt ON pt.id = p.type_id
   LEFT JOIN LATERAL (SELECT * FROM memberships WHERE client_id = c.id ORDER BY created_at DESC LIMIT 1) m ON true`;
 
@@ -56,8 +57,7 @@ async function getClient(id: string) {
   if (!rows[0]) return bad('not_found', 404);
   const payments = await sql`SELECT id, amount_minor, paid_on::text AS paid_on FROM payments WHERE client_id = ${id} AND voided_at IS NULL AND package_id = ${rows[0].package_id} ORDER BY paid_on, created_at`;
   const classes = await sql`SELECT id, starts_at, status FROM classes WHERE client_id = ${id} ORDER BY starts_at DESC LIMIT 10`;
-  const next = (await raw(`SELECT p.classes_total, p.starts_on::text AS starts_on, pt.name FROM packages p LEFT JOIN package_types pt ON pt.id = p.type_id WHERE p.client_id = $1 AND p.starts_on > ${TODAY} ORDER BY p.starts_on LIMIT 1`, [id]))[0] ?? null;
-  return json({ ...shape(rows[0]), payments, classes, next_package: next });
+  return json({ ...shape(rows[0]), payments, classes });
 }
 
 async function createInvite(clientId: string, kind: 'setup' | 'reset') {
@@ -80,14 +80,14 @@ async function addClient(b: any) {
   if (b.first_payment_minor > b.price_minor) return bad('payment_exceeds_price');
   if (!validDate(b.membership_starts) || !validDate(b.membership_ends) || b.membership_ends <= b.membership_starts) return bad('dates_invalid');
   const gym = (await sql`SELECT id FROM gyms WHERE id = ${b.gym_id} AND active`)[0];
-  const type = (await sql`SELECT id, name, classes, valid_days FROM package_types WHERE id = ${b.package_type_id} AND active`)[0];
+  const type = (await sql`SELECT id, name, classes FROM package_types WHERE id = ${b.package_type_id} AND active`)[0];
   if (!gym || !type) return bad('choice_invalid');
 
   const created = await sql`INSERT INTO clients (name, phone, lang, currency, gym_id) VALUES (${name}, ${phone}, ${b.lang}, ${b.currency}, ${gym.id}) RETURNING id`;
   const id = created[0].id;
   try {
-    const pkg = await sql`INSERT INTO packages (client_id, type_id, classes_total, price_minor, starts_on, valid_until)
-      VALUES (${id}, ${type.id}, ${type.classes}, ${b.price_minor}, (now() AT TIME ZONE ${APP_TZ})::date, (now() AT TIME ZONE ${APP_TZ})::date + ${type.valid_days}::int) RETURNING id`;
+    const pkg = await sql`INSERT INTO packages (client_id, type_id, classes_total, price_minor, starts_on)
+      VALUES (${id}, ${type.id}, ${type.classes}, ${b.price_minor}, (now() AT TIME ZONE ${APP_TZ})::date) RETURNING id`;
     if (b.first_payment_minor > 0)
       await sql`INSERT INTO payments (client_id, package_id, amount_minor, paid_on) VALUES (${id}, ${pkg[0].id}, ${b.first_payment_minor}, (now() AT TIME ZONE ${APP_TZ})::date)`;
     await sql`INSERT INTO memberships (client_id, gym_id, kind, starts_on, ends_on) VALUES (${id}, ${gym.id}, 'monthly', ${b.membership_starts}::date, ${b.membership_ends}::date)`;
@@ -126,32 +126,27 @@ async function newPackage(id: string, b: any) {
   if (!UUID.test(b.package_type_id ?? '')) return bad('choice_required');
   if (!intIn(b.price_minor, 0, 100_000_000) || !intIn(b.first_payment_minor, 0, 100_000_000)) return bad('amount_invalid');
   if (b.first_payment_minor > b.price_minor) return bad('payment_exceeds_price');
-  const type = (await sql`SELECT id, name, classes, valid_days FROM package_types WHERE id = ${b.package_type_id} AND active`)[0];
+  const type = (await sql`SELECT id, name, classes FROM package_types WHERE id = ${b.package_type_id} AND active`)[0];
   if (!type) return bad('choice_invalid');
 
-  // Classes left on a package that is still valid are kept: buying again adds to that package.
-  const running = cur.package_id && cur.classes_total - cur.classes_used > 0
-    && (await raw(`SELECT $1::date >= ${TODAY} AS ok`, [cur.valid_until]))[0].ok;
-  if (running) {
-    await sql`UPDATE packages SET classes_total = classes_total + ${type.classes}, price_minor = price_minor + ${b.price_minor},
-      valid_until = valid_until + ${type.valid_days}::int WHERE id = ${cur.package_id}`;
+  // A package is only a count of classes. Classes left are kept: buying again adds to the same package.
+  if (cur.package_id && cur.classes_total - cur.classes_used > 0) {
+    await sql`UPDATE packages SET classes_total = classes_total + ${type.classes}, price_minor = price_minor + ${b.price_minor} WHERE id = ${cur.package_id}`;
     let payId: string | null = null;
     if (b.first_payment_minor > 0)
       payId = (await raw(`INSERT INTO payments (client_id, package_id, amount_minor, paid_on) VALUES ($1, $2, $3, ${TODAY}) RETURNING id`, [id, cur.package_id, b.first_payment_minor]))[0].id;
     await sql`INSERT INTO history (client_id, actor, kind, summary, details, undo) VALUES (${id}, 'coach', 'package_added', 'Package added',
       ${JSON.stringify({ package: type.name, classes_added: type.classes, price_minor: b.price_minor, first_payment_minor: b.first_payment_minor, extended: true })}::jsonb,
-      ${JSON.stringify({ type: 'revert_extend', package_id: cur.package_id, classes: type.classes, price_minor: b.price_minor, days: type.valid_days, payment_id: payId })}::jsonb)`;
+      ${JSON.stringify({ type: 'revert_extend', package_id: cur.package_id, classes: type.classes, price_minor: b.price_minor, payment_id: payId })}::jsonb)`;
     return json({ id: cur.package_id, extended: true }, 201);
   }
-
-  if (!validDate(b.starts_on)) return bad('dates_invalid');
-  const pkg = await sql`INSERT INTO packages (client_id, type_id, classes_total, price_minor, starts_on, valid_until)
-    VALUES (${id}, ${type.id}, ${type.classes}, ${b.price_minor}, ${b.starts_on}::date, ${b.starts_on}::date + ${type.valid_days}::int) RETURNING id`;
+  // No classes left: a fresh package starts today.
+  const pkg = (await raw(`INSERT INTO packages (client_id, type_id, classes_total, price_minor, starts_on) VALUES ($1, $2, $3, $4, ${TODAY}) RETURNING id`, [id, type.id, type.classes, b.price_minor]))[0];
   if (b.first_payment_minor > 0)
-    await sql`INSERT INTO payments (client_id, package_id, amount_minor, paid_on) VALUES (${id}, ${pkg[0].id}, ${b.first_payment_minor}, (now() AT TIME ZONE ${APP_TZ})::date)`;
+    await raw(`INSERT INTO payments (client_id, package_id, amount_minor, paid_on) VALUES ($1, $2, $3, ${TODAY})`, [id, pkg.id, b.first_payment_minor]);
   await sql`INSERT INTO history (client_id, actor, kind, summary, details, undo) VALUES (${id}, 'coach', 'package_started', 'New package',
-    ${JSON.stringify({ package: type.name, price_minor: b.price_minor, first_payment_minor: b.first_payment_minor, starts_on: b.starts_on })}::jsonb, ${JSON.stringify({ type: 'remove_package', package_id: pkg[0].id })}::jsonb)`;
-  return json({ id: pkg[0].id, extended: false }, 201);
+    ${JSON.stringify({ package: type.name, price_minor: b.price_minor, first_payment_minor: b.first_payment_minor })}::jsonb, ${JSON.stringify({ type: 'remove_package', package_id: pkg.id })}::jsonb)`;
+  return json({ id: pkg.id, extended: false }, 201);
 }
 
 async function editClient(id: string, b: any) {
@@ -161,6 +156,9 @@ async function editClient(id: string, b: any) {
   if (!['ILS', 'USD'].includes(b.currency)) return bad('currency_invalid');
   if (!UUID.test(b.gym_id ?? '')) return bad('choice_required');
   if (!(await sql`SELECT 1 FROM gyms WHERE id = ${b.gym_id}`).length) return bad('choice_invalid');
+  const cur = (await sql`SELECT currency, EXISTS (SELECT 1 FROM payments WHERE client_id = ${id} AND voided_at IS NULL) AS has_payments FROM clients WHERE id = ${id}`)[0];
+  if (!cur) return bad('not_found', 404);
+  if (cur.has_payments && cur.currency !== b.currency) return bad('currency_locked');
   const r = await sql`UPDATE clients SET name = ${name}, phone = ${phone}, currency = ${b.currency}, gym_id = ${b.gym_id} WHERE id = ${id} RETURNING id`;
   return r.length ? json({ ok: true }) : bad('not_found', 404);
 }
@@ -178,7 +176,7 @@ async function settings() {
   const rows = await sql`SELECT key, value FROM settings`;
   const s = Object.fromEntries(rows.map((r: any) => [r.key, r.value]));
   const gyms = await sql`SELECT id, name, logo_url, active FROM gyms ORDER BY name`;
-  const types = await sql`SELECT id, name, classes, price_minor, valid_days, active FROM package_types ORDER BY name`;
+  const types = await sql`SELECT id, name, classes, price_minor, active FROM package_types ORDER BY name`;
   return json({ default_currency: s.default_currency, auto_confirm_hours: Number(s.auto_confirm_hours), gyms, package_types: types });
 }
 
@@ -207,12 +205,12 @@ async function saveGym(id: string | null, b: any) {
 async function savePackageType(id: string | null, b: any) {
   const name = text(b.name, 60);
   if (!name) return bad('name_required');
-  if (!intIn(b.classes, 1, 200) || !intIn(b.price_minor, 0, 100_000_000) || !intIn(b.valid_days, 1, 1000)) return bad('values_invalid');
+  if (!intIn(b.classes, 1, 200) || !intIn(b.price_minor, 0, 100_000_000)) return bad('values_invalid');
   if (id) {
-    const r = await sql`UPDATE package_types SET name = ${name}, classes = ${b.classes}, price_minor = ${b.price_minor}, valid_days = ${b.valid_days} WHERE id = ${id} RETURNING id`;
+    const r = await sql`UPDATE package_types SET name = ${name}, classes = ${b.classes}, price_minor = ${b.price_minor} WHERE id = ${id} RETURNING id`;
     return r.length ? json({ ok: true }) : bad('not_found', 404);
   }
-  const r = await sql`INSERT INTO package_types (name, classes, price_minor, valid_days) VALUES (${name}, ${b.classes}, ${b.price_minor}, ${b.valid_days}) RETURNING id`;
+  const r = await sql`INSERT INTO package_types (name, classes, price_minor) VALUES (${name}, ${b.classes}, ${b.price_minor}) RETURNING id`;
   return json({ id: r[0].id }, 201);
 }
 

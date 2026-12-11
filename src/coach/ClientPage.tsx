@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
-import { classWhen, daysText, dmy, firstName, money } from '../lib/format';
+import { classWhen, dateOf, daysText, dmy, firstName, money } from '../lib/format';
 import { Header, type Client, type Settings } from './common';
 import { LinkSheet } from './Sheets';
 import { PackageSheet, PaymentSheet, ReminderSheet } from './ClientSheets';
@@ -37,14 +37,14 @@ export default function ClientPage() {
         </div>
         <div className="card2 glow">
           {hasPkg ? <><p className="lbl">{t('packageOf', { n: c.classes_total })}</p><p className="big">{t('leftN', { n: c.classes_left ?? 0 })}</p>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><span className="tag">{t('validUntil', { d: dmy(c.valid_until, false) })}</span>{c.next_package && <span className="tag ok">{t('nextPackage', { n: c.next_package.classes_total, d: dmy(c.next_package.starts_on, false) })}</span>}</div></> : <p className="mutc">{t('noPackage')}</p>}
+</> : <p className="mutc">{t('noPackage')}</p>}
         </div>
         {c.membership_kind && <div className="card2">
           <div className="row"><h2 className="lbl">{t('gymMembership')}</h2>
-            {c.membership_days_left !== null && <span className={'tag ' + (c.membership_days_left <= 7 ? 'warn' : 'ok')}>{c.membership_days_left < 0 ? t('expired') : t('daysLeft', { n: lang === 'ar' ? daysText(c.membership_days_left, 'ar') : c.membership_days_left })}</span>}</div>
+            {c.membership_days_left !== null && <span className={'tag ' + (c.membership_days_left < 0 ? 'bad' : c.membership_days_left <= 7 ? 'warn' : 'ok')}>{c.membership_days_left < 0 ? t('expired') : t('daysLeft', { n: lang === 'ar' ? daysText(c.membership_days_left, 'ar') : c.membership_days_left })}</span>}</div>
           <div className="row"><div><b>{t(c.membership_kind === 'monthly' ? 'monthly' : 'entriesMembership')}</b><p className="mutc">{dmy(c.membership_starts!, false)} {lang === 'ar' ? '←' : '→'} {dmy(c.membership_ends!, false)}</p></div>
             <button className="b2 pri" style={{ flex: 'none' }} {...soon}>{t('renew')}</button></div>
-          {c.membership_ends && hasPkg && (c.classes_left ?? 0) > 0 && c.membership_ends < c.valid_until && <div className="err" role="alert">{t('gymWarn', { name: firstName(c.name), m: dmy(c.membership_ends, false), p: dmy(c.valid_until, false) })}</div>}
+          {c.membership_ends && hasPkg && (c.classes_left ?? 0) > 0 && c.membership_days_left !== null && c.membership_days_left <= 7 && <div className="err" role="alert">{t(c.membership_days_left < 0 ? 'gymWarnExpired' : 'gymWarnSoon', { name: firstName(c.name), m: dmy(c.membership_ends, false), n: c.classes_left ?? 0 })}</div>}
         </div>}
         <div className="card2">
           <h2 className="lbl">{t('payments')}</h2>
@@ -58,8 +58,8 @@ export default function ClientPage() {
         </div>
         <div className="card2">
           <h2 className="lbl">{t('classes')}</h2>
-          {c.classes?.length ? c.classes.map((k) => { const [key, cls] = ST[k.status] ?? ['stScheduled', '']; return (
-            <div className="row" key={k.id}><span>{classWhen(k.starts_at, lang)}</span><span className={'tag ' + cls}>{t(key as any)}</span></div>); }) : <p className="mutc">{t('noClasses')}</p>}
+          {c.classes?.length ? c.classes.map((k) => { const [key, cls] = ST[k.status] ?? ['stScheduled', '']; const noGym = k.status === 'scheduled' && !!c.membership_ends && dateOf(k.starts_at) > c.membership_ends; return (
+            <div className="row" key={k.id}><span style={{ whiteSpace: "nowrap" }}>{classWhen(k.starts_at, lang)}</span><span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>{noGym && <span className="tag bad">{t('classNoGym')}</span>}<span className={'tag ' + cls}>{t(key as any)}</span></span></div>); }) : <p className="mutc">{t('noClasses')}</p>}
         </div>
         <div className="row"><button className="b2" onClick={() => setSheet('rem')}>{t('copyReminder')}</button><button className="b2" onClick={() => setSheet('link')}>{c.has_login ? t('sendReset') : t('recoverSetup')}</button></div>
         <div className="row"><button className="b2" onClick={() => setSheet('pkg')}>{t('newPackage')}</button><button className="b2" {...soon}>{t('history')}</button></div>

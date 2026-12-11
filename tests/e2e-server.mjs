@@ -9,7 +9,7 @@ import { sha256 } from '../server/auth.ts';
 import { seedDemo } from '../server/demo.ts';
 
 const db = new PGlite();
-for (const f of ['0001_init.sql', '0002_settings.sql']) await db.exec(readFileSync(new URL('../netlify/database/migrations/' + f, import.meta.url), 'utf8'));
+for (const f of ['0001_init.sql', '0002_settings.sql', '0003_no_package_expiry.sql']) await db.exec(readFileSync(new URL('../netlify/database/migrations/' + f, import.meta.url), 'utf8'));
 setSql(async (s, ...v) => (await db.sql(s, ...v)).rows);
 await seedDemo(sql); // coach hasan / coachpass1, trainees bara and tariq / demo1234, setup links /setup/setup-3 .. setup-5
 // Slice-1 fixtures reuse demo trainees that have no login yet: good-en (Yusuf), good-ar (أبي شرار), old = expired link (عامر).

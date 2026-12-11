@@ -14,7 +14,7 @@ const cookieOf = (r) => (r.headers.get('set-cookie') ?? '').split(';')[0];
 const get = async (path, cookie = coach) => (await call('GET', path, null, cookie)).json();
 
 before(async () => {
-  for (const f of ['0001_init.sql', '0002_settings.sql']) await db.exec(readFileSync(new URL('../netlify/database/migrations/' + f, import.meta.url), 'utf8'));
+  for (const f of ['0001_init.sql', '0002_settings.sql', '0003_no_package_expiry.sql']) await db.exec(readFileSync(new URL('../netlify/database/migrations/' + f, import.meta.url), 'utf8'));
   setSql(async (s, ...v) => (await db.sql(s, ...v)).rows);
   await seedDemo(sql);
   coach = cookieOf(await call('POST', '/api/auth/login', { ...DEMO_COACH, as: 'coach' }));
@@ -32,14 +32,14 @@ test('coach endpoints refuse trainees and signed-out visitors', async () => {
 
 test('client list shows classes left, owed and membership days like the wireframe', async () => {
   const list = await get('/api/coach/clients');
-  assert.equal(list.length, 5);
+  assert.equal(list.length, 6);
   const bara = list.find((c) => c.name.startsWith('Bara'));
   assert.deepEqual([bara.gym_name, bara.classes_left, bara.classes_total, bara.owed_minor, bara.membership_days_left], ['Prime', 7, 12, 30000, 9]);
   const tariq = list.find((c) => c.name === 'طارق عواودة');
   assert.deepEqual([tariq.classes_left, tariq.owed_minor, tariq.membership_days_left], [10, 0, 24]);
   assert.equal(list.find((c) => c.name === 'أبي شرار').owed_minor, 60000);
   const ff = await get('/api/coach/clients?gym=' + gyms.find((g) => g.name === 'Fitness Factory').id);
-  assert.equal(ff.length, 2);
+  assert.equal(ff.length, 3);
   assert.equal((await get('/api/coach/clients?q=yusuf')).length, 1);
   assert.equal((await get('/api/coach/clients?q=970591000005')).length, 1);
 });
@@ -89,10 +89,10 @@ test('add client rejects bad input and leaves nothing behind', async () => {
 
 test('edit, archive keeps the trainee able to log in, restore', async () => {
   const id = ids.newClient;
-  const e = await call('POST', '/api/coach/clients/' + id, { name: 'Renamed', phone: '970591234569', currency: 'USD', gym_id: gyms[1].id }, coach);
+  const e = await call('POST', '/api/coach/clients/' + id, { name: 'Renamed', phone: '970591234569', currency: 'ILS', gym_id: gyms[1].id }, coach);
   assert.equal(e.status, 200);
   const c = await get('/api/coach/clients/' + id);
-  assert.deepEqual([c.name, c.currency, c.gym_id], ['Renamed', 'USD', gyms[1].id]);
+  assert.deepEqual([c.name, c.currency, c.gym_id], ['Renamed', 'ILS', gyms[1].id]);
   // archive the trainee who has a login (bara): hidden from lists, can still log in
   const bara = (await get('/api/coach/clients')).find((x) => x.name.startsWith('Bara')).id;
   assert.equal((await call('POST', `/api/coach/clients/${bara}/archive`, {}, coach)).status, 200);
@@ -118,8 +118,8 @@ test('settings: gyms, package types, currency', async () => {
   assert.equal((await call('POST', '/api/coach/gyms', { name: 'prime' }, coach)).status, 409); // duplicate name, any case
   const g = await (await call('POST', '/api/coach/gyms', { name: 'Gold Gym' }, coach)).json();
   assert.equal((await call('POST', '/api/coach/gyms/' + g.id, { name: 'Gold Gym 2' }, coach)).status, 200);
-  const p = await (await call('POST', '/api/coach/package-types', { name: '8-class', classes: 8, price_minor: 90000, valid_days: 30 }, coach)).json();
-  assert.equal((await call('POST', '/api/coach/package-types/' + p.id, { name: '8-class', classes: 0, price_minor: 1, valid_days: 30 }, coach)).status, 400);
+  const p = await (await call('POST', '/api/coach/package-types', { name: '8-class', classes: 8, price_minor: 90000 }, coach)).json();
+  assert.equal((await call('POST', '/api/coach/package-types/' + p.id, { name: '8-class', classes: 0, price_minor: 1 }, coach)).status, 400);
   assert.equal((await call('POST', '/api/coach/settings', { default_currency: 'USD', auto_confirm_hours: 24 }, coach)).status, 200);
   const s = await get('/api/coach/settings');
   assert.deepEqual([s.default_currency, s.auto_confirm_hours, s.gyms.some((x) => x.name === 'Gold Gym 2')], ['USD', 24, true]);
@@ -147,23 +147,41 @@ test('log payment: updates paid/owed, refuses more than owed, a future date, no 
   assert.equal(h.length, 2); assert.equal(h[0].undo.type, 'void_payment');
 });
 
-test('new package adds to a running package; after it ends a fresh one starts', async () => {
+test('new package adds to the classes left; with none left a fresh package starts', async () => {
   const list = await get('/api/coach/clients');
   const type = (await get('/api/coach/settings')).package_types[0];
-  const tariq = list.find((c) => c.name === 'طارق عواودة'); // 10 left, valid 24 more days, fully paid
+  const tariq = list.find((c) => c.name === 'طارق عواودة'); // 10 left, fully paid
   const post = (cid, b, who = coach) => call('POST', `/api/coach/clients/${cid}/packages`, b, who);
-  const body = { package_type_id: type.id, price_minor: 120000, first_payment_minor: 50000, starts_on: new Date().toISOString().slice(0, 10) };
+  const body = { package_type_id: type.id, price_minor: 120000, first_payment_minor: 50000 };
   assert.equal((await (await post(tariq.id, { ...body, first_payment_minor: 130000 })).json()).error, 'payment_exceeds_price');
   assert.equal((await post(tariq.id, body, trainee)).status, 403);
   const r = await post(tariq.id, body);
   assert.equal(r.status, 201); assert.equal((await r.json()).extended, true);
   const d = await get(`/api/coach/clients/${tariq.id}`);
   assert.deepEqual([d.classes_total, d.classes_left, d.price_minor, d.paid_minor, d.owed_minor], [24, 22, 240000, 170000, 70000]);
-  // an exhausted package starts a fresh one
-  const abi = list.find((c) => c.name === 'أبي شرار');
-  await sql`UPDATE packages SET valid_until = (now() - interval '3 days')::date WHERE client_id = ${abi.id}`;
+  assert.equal('valid_until' in d, false, 'packages have no end date');
+  // no classes left: the next purchase is a fresh package
+  const abi = list.find((c) => c.name === 'أبي شرار'); // 10 of 12 used
+  const cls = await sql`SELECT id FROM classes WHERE client_id = ${abi.id} LIMIT 2`;
+  await sql`INSERT INTO classes (client_id, package_id, gym_id, starts_at, status) SELECT ${abi.id}, package_id, gym_id, now() - interval '1 day', 'completed' FROM classes WHERE id = ${cls[0].id}`;
+  await sql`INSERT INTO classes (client_id, package_id, gym_id, starts_at, status) SELECT ${abi.id}, package_id, gym_id, now() - interval '1 day', 'no_show' FROM classes WHERE id = ${cls[0].id}`;
+  assert.equal((await get(`/api/coach/clients/${abi.id}`)).classes_left, 0);
   const f = await post(abi.id, { ...body, first_payment_minor: 0 });
   assert.equal((await f.json()).extended, false);
   const a = await get(`/api/coach/clients/${abi.id}`);
   assert.deepEqual([a.classes_total, a.classes_left], [12, 12]);
+});
+
+test('currency is locked once a client has a payment', async () => {
+  const list = await get('/api/coach/clients');
+  const yusuf = list.find((c) => c.name === 'Yusuf Amer'); // has payments
+  const gym = (await get('/api/coach/settings')).gyms[0].id;
+  const edit = (id, currency) => call('POST', `/api/coach/clients/${id}`, { name: 'Yusuf Amer', phone: '970591000004', currency, gym_id: gym }, coach);
+  const bad = await edit(yusuf.id, 'USD');
+  assert.equal(bad.status, 400); assert.equal((await bad.json()).error, 'currency_locked');
+  assert.equal((await edit(yusuf.id, 'ILS')).status, 200, 'saving the same currency is fine');
+  assert.equal((await get(`/api/coach/clients/${yusuf.id}`)).has_payments, true);
+  const hamza = list.find((c) => c.name === 'Hamza Odeh');
+  const owed = (await get(`/api/coach/clients/${hamza.id}`));
+  assert.equal(owed.membership_days_left, -3);
 });
