@@ -32,7 +32,7 @@ export default function Clients() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
               {c.owed_minor > 0 ? <span className="tag warn">{money(c.owed_minor, c.currency)} {t('owed')}</span> : <span className="tag ok">{t('paid')}</span>}
-              {c.membership_days_left !== null && <span className="mutc">{c.membership_days_left < 0 ? t('expired') : daysText(c.membership_days_left, lang)}</span>}
+              {c.membership_days_left !== null && <span className="mutc">{c.membership_days_left < 0 ? t('gymExpired') : t('gymLeft', { d: daysText(c.membership_days_left, lang) })}</span>}
             </div>
           </Link>
         ))}
