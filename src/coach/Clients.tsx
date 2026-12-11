@@ -28,11 +28,11 @@ export default function Clients() {
           <Link key={c.id} to={`/coach/clients/${c.id}`} className="card2" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <b>{c.name}</b>
-              <p className="mutc gymline">{c.classes_left !== null && `${c.classes_left} ${t('leftOf')} ${c.classes_total} ${t('left')}`}</p>
+              <p className="mutc gymline">{c.classes_left !== null && t('listClasses', { l: c.classes_left, t: c.classes_total })}</p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
               {c.owed_minor > 0 ? <span className="tag warn">{money(c.owed_minor, c.currency)} {t('owed')}</span> : <span className="tag ok">{t('paid')}</span>}
-              {c.membership_days_left !== null && <span className="mutc">{c.membership_days_left < 0 ? t('gymExpired') : t('gymLeft', { d: daysText(c.membership_days_left, lang) })}</span>}
+              {c.membership_days_left !== null && <span className="mutc">{c.membership_days_left < 0 ? t('gymExpired') : t('gymLeft', { n: c.membership_days_left, days: c.membership_days_left === 1 ? 'day' : 'days', d: daysText(c.membership_days_left, lang) })}</span>}
             </div>
           </Link>
         ))}
