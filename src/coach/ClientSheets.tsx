@@ -115,7 +115,8 @@ export function RenewSheet({ client, onClose, onSaved }: { client: Client; onClo
   return (
     <Sheet onClose={onClose}><form onSubmit={save} style={{ display: 'contents' }}>
       <div className="row"><h2 className="stitle">{t('renewTitle')}</h2><button type="button" className="scancel" onClick={onClose}>{t('cancel')}</button></div>
-      <div className="fld2"><label>{t('typeL')}</label><Segs value={kind} onChange={setKind} options={[['monthly', t('monthly')], ['entries', t('entriesMembership')]]} /></div>
+      <div className="fld2"><label>{t('typeL')}</label><div className="segs"><button type="button" className={'seg' + (kind === 'monthly' ? ' on' : '')} onClick={() => setKind('monthly')}>{t('monthly')}</button>
+        <button type="button" className="seg" disabled aria-disabled="true" style={{ opacity: .55, cursor: 'default', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>{t('entriesMembership')} <span className="tag">{t('comingSoon')}</span></button></div></div>
       {kind === 'monthly' ? <>
         <div className="fld2"><label htmlFor="ne">{t('newEnd')}</label><input id="ne" type="date" className="in2" value={ends} onChange={(e) => setEnds(e.target.value)} dir="ltr" required /></div>
         <p className="mutc">{t('renewFrom', { d: dmy(start, false) })}</p>
