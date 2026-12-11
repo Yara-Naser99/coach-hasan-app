@@ -1,3 +1,4 @@
+import Schedule from './coach/Schedule';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
@@ -23,7 +24,7 @@ createRoot(document.getElementById('root')!).render(
     <Route path="/home" element={<ClientPlaceholder role="client" />} />
     <Route path="/coach" element={<CoachLayout />}>
       <Route index element={<Navigate to="schedule" replace />} />
-      <Route path="schedule" element={<Placeholder title="schedule" text="schedulePlaceholder" />} />
+      <Route path="schedule" element={<Schedule />} />
       <Route path="clients" element={<Clients />} />
       <Route path="clients/new" element={<ClientForm />} />
       <Route path="clients/:id" element={<ClientPage />} />

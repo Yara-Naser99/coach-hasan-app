@@ -19,6 +19,7 @@ const CLIENT_SELECT = `
   pt.name AS package_name,
   COALESCE((SELECT sum(amount_minor) FROM payments pay WHERE pay.package_id = p.id AND pay.voided_at IS NULL), 0)::int AS paid_minor,
   (SELECT count(*) FROM classes cl WHERE cl.package_id = p.id AND cl.status IN ('completed','cancelled','no_show'))::int AS classes_used,
+  (SELECT count(*) FROM classes cl WHERE cl.package_id = p.id)::int AS classes_booked,
   m.id AS membership_id, m.kind AS membership_kind, m.starts_on::text AS membership_starts, m.ends_on::text AS membership_ends,
   m.entries_total, m.entries_used,
   (m.ends_on - (now() AT TIME ZONE $1)::date)::int AS membership_days_left`;
@@ -40,7 +41,7 @@ async function raw(query: string, params: unknown[]) {
 
 function shape(r: any) {
   const left = r.package_id ? r.classes_total - r.classes_used : null;
-  return { ...r, classes_left: left, owed_minor: r.package_id ? Math.max(0, r.price_minor - r.paid_minor) : 0 };
+  return { ...r, classes_left: left, bookable: r.package_id ? r.classes_total - r.classes_booked : 0, owed_minor: r.package_id ? Math.max(0, r.price_minor - r.paid_minor) : 0 };
 }
 
 async function listClients(url: URL) {
@@ -56,7 +57,7 @@ async function getClient(id: string) {
   const rows = await raw(`SELECT ${CLIENT_SELECT} ${CLIENT_FROM} WHERE c.id = $2`, [APP_TZ, id]);
   if (!rows[0]) return bad('not_found', 404);
   const payments = await sql`SELECT id, amount_minor, paid_on::text AS paid_on FROM payments WHERE client_id = ${id} AND voided_at IS NULL AND package_id = ${rows[0].package_id} ORDER BY paid_on, created_at`;
-  const classes = await sql`SELECT id, starts_at, status FROM classes WHERE client_id = ${id} ORDER BY starts_at DESC LIMIT 10`;
+  const classes = await sql`SELECT id, starts_at, CASE WHEN status = 'scheduled' AND starts_at < now() THEN 'pending' ELSE status END AS status FROM classes WHERE client_id = ${id} ORDER BY starts_at DESC LIMIT 10`;
   return json({ ...shape(rows[0]), payments, classes });
 }
 
@@ -206,6 +207,59 @@ async function savePackageType(id: string | null, b: any) {
   return json({ id: r[0].id }, 201);
 }
 
+
+// ---- Classes (schedule, book, move, status) ----
+const validTime = (s: unknown) => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+const LOCAL_TS = (d: string, t: string) => `(($${d}::date + $${t}::time) AT TIME ZONE '${APP_TZ}')`;
+
+async function schedule(url: URL) {
+  const from = url.searchParams.get('from'), to = url.searchParams.get('to') ?? from;
+  if (!validDate(from) || !validDate(to)) return bad('dates_invalid');
+  const rows = await raw(`SELECT * FROM (
+      SELECT cl.id, cl.client_id, c.name AS client_name, cl.gym_id, g.name AS gym_name, cl.starts_at,
+        to_char(cl.starts_at AT TIME ZONE '${APP_TZ}', 'YYYY-MM-DD') AS day, to_char(cl.starts_at AT TIME ZONE '${APP_TZ}', 'HH24:MI') AS time,
+        CASE WHEN cl.status = 'scheduled' AND cl.starts_at < now() THEN 'pending' ELSE cl.status END AS status,
+        row_number() OVER (PARTITION BY cl.package_id ORDER BY cl.starts_at)::int AS session, p.classes_total
+      FROM classes cl JOIN clients c ON c.id = cl.client_id JOIN packages p ON p.id = cl.package_id LEFT JOIN gyms g ON g.id = cl.gym_id) x
+    WHERE day >= $1 AND day <= $2 ORDER BY starts_at`, [from, to]);
+  return json(rows);
+}
+
+async function bookClass(b: any) {
+  if (!UUID.test(b.client_id ?? '')) return bad('choice_required');
+  if (!validDate(b.date) || !validTime(b.time)) return bad('dates_invalid');
+  const cur = (await raw(`SELECT ${CLIENT_SELECT} ${CLIENT_FROM} WHERE c.id = $2`, [APP_TZ, b.client_id]))[0];
+  if (!cur || cur.archived) return bad('not_found', 404);
+  if (!cur.package_id) return bad('no_package');
+  if (cur.classes_total - cur.classes_booked <= 0) return bad('no_classes_left');
+  if ((await raw(`SELECT 1 FROM classes WHERE client_id = $1 AND starts_at = ${LOCAL_TS('2', '3')} AND status <> 'cancelled'`, [b.client_id, b.date, b.time])).length) return bad('already_booked', 409);
+  const r = await raw(`INSERT INTO classes (client_id, package_id, gym_id, starts_at) VALUES ($1, $2, $3, ${LOCAL_TS('4', '5')}) RETURNING id`, [b.client_id, cur.package_id, cur.gym_id, b.date, b.time]);
+  await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${b.client_id}, 'coach', 'class_booked', 'Class booked', ${JSON.stringify({ class_id: r[0].id, date: b.date, time: b.time })}::jsonb)`;
+  return json({ id: r[0].id, after_membership: !!cur.membership_ends && b.date > cur.membership_ends }, 201);
+}
+
+async function moveClass(id: string, b: any) {
+  if (!validDate(b.date) || !validTime(b.time)) return bad('dates_invalid');
+  const k = (await sql`SELECT id, client_id, status FROM classes WHERE id = ${id}`)[0];
+  if (!k) return bad('not_found', 404);
+  if (!['scheduled', 'pending'].includes(k.status)) return bad('class_closed');
+  if ((await raw(`SELECT 1 FROM classes WHERE client_id = $1 AND id <> $2 AND starts_at = ${LOCAL_TS('3', '4')} AND status <> 'cancelled'`, [k.client_id, id, b.date, b.time])).length) return bad('already_booked', 409);
+  await raw(`UPDATE classes SET starts_at = ${LOCAL_TS('1', '2')} WHERE id = $3`, [b.date, b.time, id]);
+  const m = (await sql`SELECT ends_on::text AS ends FROM memberships WHERE client_id = ${k.client_id} ORDER BY created_at DESC LIMIT 1`)[0];
+  await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${k.client_id}, 'coach', 'class_moved', 'Class moved', ${JSON.stringify({ class_id: id, date: b.date, time: b.time })}::jsonb)`;
+  return json({ ok: true, after_membership: !!m?.ends && b.date > m.ends });
+}
+
+async function setClassStatus(id: string, b: any) {
+  if (!['completed', 'cancelled', 'no_show'].includes(b.status)) return bad('status_invalid');
+  const k = (await sql`SELECT id, client_id, status FROM classes WHERE id = ${id}`)[0];
+  if (!k) return bad('not_found', 404);
+  if (!['scheduled', 'pending'].includes(k.status)) return bad('class_closed');
+  await sql`UPDATE classes SET status = ${b.status}, confirmed_by = 'coach', confirmed_at = now() WHERE id = ${id}`;
+  await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${k.client_id}, 'coach', 'class_status', ${'Class ' + b.status}, ${JSON.stringify({ class_id: id, status: b.status })}::jsonb)`;
+  return json({ ok: true });
+}
+
 export async function coachRoutes(req: Request, path: string, body: any): Promise<Response | null> {
   const user = await currentUser(req);
   if (!user || user.role !== 'coach') return bad('forbidden', 403);
@@ -218,6 +272,10 @@ export async function coachRoutes(req: Request, path: string, body: any): Promis
   if ((x = path.match(/^\/api\/coach\/gyms\/([0-9a-f-]{36})$/i)) && m === 'POST') return saveGym(x[1], body);
   if (path === '/api/coach/package-types' && m === 'POST') return savePackageType(null, body);
   if ((x = path.match(/^\/api\/coach\/package-types\/([0-9a-f-]{36})$/i)) && m === 'POST') return savePackageType(x[1], body);
+
+  if (path === '/api/coach/schedule' && m === 'GET') return schedule(url);
+  if (path === '/api/coach/classes' && m === 'POST') return bookClass(body);
+  if ((x = path.match(/^\/api\/coach\/classes\/([0-9a-f-]{36})\/(move|status)$/i)) && m === 'POST') return x[2] === 'move' ? moveClass(x[1], body) : setClassStatus(x[1], body);
 
   if (path === '/api/coach/clients') return m === 'GET' ? listClients(url) : m === 'POST' ? addClient(body) : null;
   if ((x = path.match(/^\/api\/coach\/clients\/([0-9a-f-]{36})(?:\/(archive|restore|link|payments|packages))?$/i))) {

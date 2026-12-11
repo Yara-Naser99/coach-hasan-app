@@ -78,6 +78,10 @@ const dict = {
     addGym: 'Add gym', editGym: 'Edit gym', gymName: 'Gym name', logo: 'Logo (optional)', uploadImage: 'Upload image', saveGym: 'Save gym',
     addPackage: 'Add package type', editPackage: 'Edit package type', classesL: 'Classes', savePackage: 'Save package type',
     classesPrice: '{c} classes · {p}',
+ sessionOf: 'Session {n} of {t}', bookClass: 'Book class', bookClassBtn: '+ Book class', clientL: 'Client', timeL: 'Time', nLeft: '{n} left', noClassesDay: 'No classes on this day.', prevWeek: 'Previous week', nextWeek: 'Next week',
+    noClassesNote: 'No classes left on this package: all {n} are used or booked. Booking is blocked. Start a new package to book more.', gymBeforeClass: 'This date is after the gym membership ends on {m}. You can still book it.',
+    classBooked: 'Class booked', classMoved: 'Class moved', classUpdated: 'Class updated', markCompleted: 'Mark completed', markNoShow: 'No-show', moveClass: 'Move class', cancelClass: 'Cancel class', cancelClassConfirm: 'Cancel this class? It still counts as used.', openClient: 'Open client',
+    err_no_classes_left: 'No classes left on this package.', err_already_booked: 'This client already has a class at that time.', err_class_closed: 'This class is already closed.', err_status_invalid: 'Pick a valid status.',
     schedulePlaceholder: 'The Schedule is built in a later step.', statsPlaceholder: 'Stats are built in a later step.', stats: 'Stats', schedule: 'Schedule',
   },
   ar: {
@@ -156,6 +160,10 @@ const dict = {
     addGym: 'إضافة نادي', editGym: 'تعديل النادي', gymName: 'اسم النادي', logo: 'الشعار (اختياري)', uploadImage: 'رفع صورة', saveGym: 'حفظ النادي',
     addPackage: 'إضافة نوع باقة', editPackage: 'تعديل نوع الباقة', classesL: 'الحصص', savePackage: 'حفظ نوع الباقة',
     classesPrice: '{c} حصة · {p}',
+ sessionOf: 'الحصة {n} من {t}', bookClass: 'حجز حصة', bookClassBtn: 'حجز حصة', clientL: 'المتدرب', timeL: 'الوقت', nLeft: 'متبقي {n}', noClassesDay: 'لا توجد حصص في هذا اليوم.', prevWeek: 'الأسبوع السابق', nextWeek: 'الأسبوع التالي',
+    noClassesNote: 'لا توجد حصص متبقية في هذه الباقة: استُخدمت أو حُجزت كل الحصص ({n}). الحجز متوقف. ابدأ باقة جديدة لحجز المزيد.', gymBeforeClass: 'هذا التاريخ بعد انتهاء اشتراك النادي في {m}. يمكنك الحجز مع ذلك.',
+    classBooked: 'تم حجز الحصة', classMoved: 'تم نقل الحصة', classUpdated: 'تم تحديث الحصة', markCompleted: 'تمت الحصة', markNoShow: 'لم يحضر', moveClass: 'نقل الحصة', cancelClass: 'إلغاء الحصة', cancelClassConfirm: 'إلغاء هذه الحصة؟ ما زالت تُحسب كمستخدمة.', openClient: 'فتح المتدرب',
+    err_no_classes_left: 'لا توجد حصص متبقية في هذه الباقة.', err_already_booked: 'لدى المتدرب حصة في هذا الوقت.', err_class_closed: 'هذه الحصة مغلقة.', err_status_invalid: 'اختر حالة صحيحة.',
     schedulePlaceholder: 'الجدول يُبنى في خطوة لاحقة.', statsPlaceholder: 'الإحصائيات تُبنى في خطوة لاحقة.', stats: 'الإحصائيات', schedule: 'الجدول',
   },
 } as const;

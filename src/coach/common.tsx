@@ -73,7 +73,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 export type Client = {
-  id: string; name: string; phone: string; lang: 'ar' | 'en'; currency: string; gym_id: string; gym_name: string;
+  id: string; name: string; phone: string; lang: 'ar' | 'en'; currency: string; bookable: number; classes_booked: number; gym_id: string; gym_name: string;
   has_login: boolean; username: string | null; package_id: string | null; classes_total: number; classes_left: number | null; price_minor: number;
   paid_minor: number; owed_minor: number; has_payments?: boolean; package_name: string | null; membership_kind: string | null;
   membership_starts: string | null; membership_ends: string | null; membership_days_left: number | null;

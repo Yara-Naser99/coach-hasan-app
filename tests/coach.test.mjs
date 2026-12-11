@@ -180,3 +180,50 @@ test('a client with payments and an expired gym membership', async () => {
   const owed = (await get(`/api/coach/clients/${hamza.id}`));
   assert.equal(owed.membership_days_left, -3);
 });
+
+test('classes: book, schedule, move, status', async () => {
+  const list = await get('/api/coach/clients');
+  const bara = list.find((c) => c.name.startsWith('Bara'));
+  const book = (client_id, date, time) => call('POST', '/api/coach/classes', { client_id, date, time }, coach);
+  // booking
+  const ok = await book(bara.id, '2099-01-05', '16:00');
+  assert.equal(ok.status, 201);
+  const k = await ok.json();
+  assert.equal(k.after_membership, true, 'after the gym membership end date: a warning flag, not a block');
+  assert.equal((await book(bara.id, '2099-01-05', '16:00')).status, 409, 'same client, same time');
+  assert.equal((await book(bara.id, '2099-02-30', '16:00')).status, 400);
+  assert.equal((await book(bara.id, '2099-01-06', '25:00')).status, 400);
+  // schedule shows it at local time with a session number
+  const day = await get('/api/coach/schedule?from=2099-01-05&to=2099-01-05');
+  assert.equal(day.length, 1);
+  assert.deepEqual([day[0].client_name.startsWith('Bara'), day[0].time, day[0].status, day[0].gym_name, day[0].classes_total], [true, '16:00', 'scheduled', 'Prime', 12]);
+  assert.ok(day[0].session >= 1);
+  // move
+  assert.equal((await call('POST', `/api/coach/classes/${k.id}/move`, { date: '2099-01-06', time: '11:30' }, coach)).status, 200);
+  assert.equal((await get('/api/coach/schedule?from=2099-01-05&to=2099-01-05')).length, 0);
+  assert.equal((await get('/api/coach/schedule?from=2099-01-06&to=2099-01-06'))[0].time, '11:30');
+  // status
+  assert.equal((await call('POST', `/api/coach/classes/${k.id}/status`, { status: 'bogus' }, coach)).status, 400);
+  const before = (await get(`/api/coach/clients/${bara.id}`)).classes_left;
+  assert.equal((await call('POST', `/api/coach/classes/${k.id}/status`, { status: 'completed' }, coach)).status, 200);
+  assert.equal((await get(`/api/coach/clients/${bara.id}`)).classes_left, before - 1);
+  assert.equal((await call('POST', `/api/coach/classes/${k.id}/status`, { status: 'cancelled' }, coach)).status, 400, 'a closed class cannot change');
+  assert.equal((await call('POST', `/api/coach/classes/${k.id}/move`, { date: '2099-01-07', time: '10:00' }, coach)).status, 400);
+  // a past scheduled class reads as pending
+  const past = await (await book(bara.id, '2020-01-01', '09:00')).json();
+  assert.equal((await get('/api/coach/schedule?from=2020-01-01&to=2020-01-01'))[0].status, 'pending');
+  assert.equal((await call('POST', `/api/coach/classes/${past.id}/status`, { status: 'no_show' }, coach)).status, 200);
+  // trainees cannot book
+  assert.equal((await call('POST', '/api/coach/classes', { client_id: bara.id, date: '2099-01-09', time: '10:00' }, trainee)).status, 403);
+});
+
+test('classes: booking is blocked when every class is used or booked', async () => {
+  const list = await get('/api/coach/clients');
+  const tariq = list.find((c) => c.name === 'طارق عواودة');
+  const book = (n) => call('POST', '/api/coach/classes', { client_id: tariq.id, date: '2099-03-' + String(n).padStart(2, '0'), time: '10:00' }, coach);
+  let last = 201, n = 1;
+  while (last === 201 && n < 30) { last = (await book(n++)).status; }
+  assert.equal(last, 400);
+  assert.equal((await (await book(n)).json()).error, 'no_classes_left');
+  assert.equal((await get(`/api/coach/clients/${tariq.id}`)).bookable, 0);
+});

@@ -78,3 +78,16 @@ html[dir=rtl] select.in2{background-position:left 14px center}
 .ccrow:active{background:#EEF2F9}
 
 .tag.bad{background:#FEE4E2;color:#B42318}
+
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid #D6DDEA;background:#EEF2F9;color:#3A465E;font-weight:500;font-size:14px;cursor:pointer}
+.chip.on{background:#0F172A;color:#fff;border-color:#0F172A;font-weight:600}
+.day{flex:1;min-height:64px;border-radius:18px;border:1px solid #E3E8F2;background:#EEF2F9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:#5B6780;cursor:pointer;position:relative;padding:0}
+.day b{font-size:17px;color:#0F172A}
+.day.on{background:#4F9DFF;border:0;color:#06101F}
+.day .dot{position:absolute;bottom:6px;width:4px;height:4px;border-radius:50%;background:currentColor}
+.rbtn{width:40px;height:40px;border-radius:50%;border:1px solid #D6DDEA;background:#EEF2F9;font-size:20px;cursor:pointer;color:#0F172A}
+.slot{display:flex;gap:12px;align-items:stretch}
+.time{width:62px;flex:none;font-size:13px;font-weight:600;color:#5B6780;padding-top:14px}
+.clsbtn{flex:1;text-align:start;cursor:pointer;font:inherit;color:inherit}
+.tag.bad{background:#FEE4E2;color:#B42318}
