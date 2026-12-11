@@ -163,7 +163,7 @@ test('new package adds to the classes left; with none left a fresh package start
   const abi = list.find((c) => c.name === 'أبي شرار'); // 10 of 12 used
   const cls = await sql`SELECT id FROM classes WHERE client_id = ${abi.id} LIMIT 2`;
   await sql`INSERT INTO classes (client_id, package_id, gym_id, starts_at, status) SELECT ${abi.id}, package_id, gym_id, now() - interval '1 day', 'completed' FROM classes WHERE id = ${cls[0].id}`;
-  await sql`INSERT INTO classes (client_id, package_id, gym_id, starts_at, status) SELECT ${abi.id}, package_id, gym_id, now() - interval '1 day', 'no_show' FROM classes WHERE id = ${cls[0].id}`;
+  await sql`INSERT INTO classes (client_id, package_id, gym_id, starts_at, status) SELECT ${abi.id}, package_id, gym_id, now() - interval '1 day', 'completed' FROM classes WHERE id = ${cls[0].id}`;
   assert.equal((await get(`/api/coach/clients/${abi.id}`)).classes_left, 0);
   const f = await post(abi.id, { ...body, first_payment_minor: 0 });
   assert.equal((await f.json()).extended, false);
@@ -215,7 +215,7 @@ test('classes: book, schedule, move, status', async () => {
   // a past scheduled class reads as pending
   const past = await (await book(bara.id, '2020-01-01', '09:00')).json();
   assert.equal((await get('/api/coach/schedule?from=2020-01-01&to=2020-01-01'))[0].status, 'pending');
-  assert.equal((await call('POST', `/api/coach/classes/${past.id}/status`, { status: 'no_show' }, coach)).status, 200);
+  assert.equal((await call('POST', `/api/coach/classes/${past.id}/status`, { status: 'completed' }, coach)).status, 200);
   // a cancelled class is not deducted and frees its slot
   const c0 = await get(`/api/coach/clients/${bara.id}`);
   const cx = await (await book(bara.id, '2099-01-20', '10:00')).json();

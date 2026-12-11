@@ -7,7 +7,7 @@ import { Header, type Client, type Settings } from './common';
 import { LinkSheet } from './Sheets';
 import { PackageSheet, PaymentSheet, ReminderSheet } from './ClientSheets';
 
-const ST: Record<string, [string, string]> = { scheduled: ['stScheduled', ''], pending: ['stPending', 'warn'], completed: ['stCompleted', 'ok'], cancelled: ['stCancelled', ''], no_show: ['stNoShow', 'bad'] };
+const ST: Record<string, [string, string]> = { scheduled: ['stScheduled', ''], pending: ['stPending', 'warn'], completed: ['stCompleted', 'ok'], cancelled: ['stCancelled', ''] };
 
 export default function ClientPage() {
   const { id } = useParams(); const nav = useNavigate();

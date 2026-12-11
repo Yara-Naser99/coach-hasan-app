@@ -6,7 +6,7 @@ import { addDaysIso, dmy, todayIso } from '../lib/format';
 import { Header, Sheet, useToast, type Client } from './common';
 
 type Cls = { id: string; client_id: string; client_name: string; gym_id: string | null; gym_name: string | null; day: string; time: string; status: string; session: number; classes_total: number };
-const ST: Record<string, [Key, string]> = { scheduled: ['stScheduled', ''], pending: ['stPending', 'warn'], completed: ['stCompleted', 'ok'], cancelled: ['stCancelled', ''], no_show: ['stNoShow', 'bad'] };
+const ST: Record<string, [Key, string]> = { scheduled: ['stScheduled', ''], pending: ['stPending', 'warn'], completed: ['stCompleted', 'ok'], cancelled: ['stCancelled', ''] };
 const errText = (t: (k: Key) => string, code: string) => t(('err_' + code) as Key) || t('generic');
 
 function clock(hhmm: string, lang: string) {
@@ -107,7 +107,7 @@ function ClassSheet({ k, onClose, onMove, onSaved }: { k: Cls; onClose: () => vo
       <div><span className={'tag ' + cls}>{t(key)}</span></div>
       {err && <div className="err" role="alert">{err}</div>}
       {open ? <>
-        <div className="row"><button className="b2 pri" disabled={busy} onClick={() => set('completed')}>{t('markCompleted')}</button><button className="b2" disabled={busy} onClick={() => set('no_show')}>{t('markNoShow')}</button></div>
+        <div className="row"><button className="b2 pri" disabled={busy} onClick={() => set('completed')}>{t('markCompleted')}</button></div>
         <div className="row"><button className="b2" disabled={busy} onClick={onMove}>{t('moveClass')}</button><button className="b2 danger" disabled={busy} onClick={() => set('cancelled')}>{t('cancelClass')}</button></div>
       </> : <Link className="b2" to={`/coach/clients/${k.client_id}`}>{t('openClient')}</Link>}
     </Sheet>
