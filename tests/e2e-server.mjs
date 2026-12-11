@@ -12,11 +12,12 @@ const db = new PGlite();
 for (const f of ['0001_init.sql', '0002_settings.sql']) await db.exec(readFileSync(new URL('../netlify/database/migrations/' + f, import.meta.url), 'utf8'));
 setSql(async (s, ...v) => (await db.sql(s, ...v)).rows);
 await seedDemo(sql); // coach hasan / coachpass1, trainees bara and tariq / demo1234, setup links /setup/setup-3 .. setup-5
-const mk = async (name, lang, token, hours) => {
-  const c = await sql`INSERT INTO clients (name, lang, archived_at) VALUES (${name}, ${lang}, now()) RETURNING id`;
+// Slice-1 fixtures reuse demo trainees that have no login yet: good-en (Yusuf), good-ar (أبي شرار), old = expired link (عامر).
+const mk = async (name, token, hours) => {
+  const c = await sql`SELECT id FROM clients WHERE name = ${name}`;
   await sql`INSERT INTO invites (client_id, kind, token_hash, expires_at) VALUES (${c[0].id}, 'setup', ${sha256(token)}, now() + ${hours + ' hours'}::interval)`;
 };
-await mk("Bara' Shweiki", 'en', 'good-en', 24); await mk('براء شويكي', 'ar', 'good-ar', 24); await mk('Old', 'en', 'old', -2);
+await mk('Yusuf Amer', 'good-en', 24); await mk('أبي شرار', 'good-ar', 24); await mk('عامر أبو عجاج', 'old', -2);
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/json' };
 http.createServer(async (rq, rs) => {
   if (rq.url.startsWith('/api/')) {

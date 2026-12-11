@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useI18n, type Key } from '../lib/i18n';
 import { fromMinor, money, toMinor } from '../lib/format';
@@ -58,7 +58,8 @@ export default function SettingsPage() {
   const [s, setS] = useState<Settings | null>(null);
   const [gymSheet, setGymSheet] = useState<GymRow | null | 'new'>(null);
   const [pkgSheet, setPkgSheet] = useState<Pkg | null | 'new'>(null);
-  const load = () => api('/api/coach/settings').then((r) => r.ok && setS(r.data));
+  const [nArch, setNArch] = useState(0);
+  const load = () => { api('/api/coach/settings').then((r) => r.ok && setS(r.data)); api('/api/coach/clients?archived=1').then((r) => r.ok && setNArch(r.data.length)); };
   useEffect(() => { load(); }, []);
   if (!s) return null;
   const save = async (patch: object) => { await api('/api/coach/settings', patch); load(); };
@@ -86,6 +87,7 @@ export default function SettingsPage() {
             <div className="segs">{(['ILS', 'USD'] as const).map((c) => <button key={c} className={'seg' + (s.default_currency === c ? ' on' : '')} onClick={() => save({ default_currency: c })}>{t(c === 'ILS' ? 'ils' : 'usd')}</button>)}</div></div>
         </div>
         <div className="card2"><h2 className="lbl">{t('reminders')}</h2><div className="row"><span className="mutc">{t('remindersNote')}</span><button className="b2 pri" style={{ flex: 'none', minHeight: 40 }} disabled title={t('laterSlice')}>{t('turnOn')}</button></div></div>
+        <Link to="/coach/archived" className="card2" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><span>{t('archivedClients')}</span><span className="mutc">{nArch} ›</span></Link>
         <button className="b2" style={{ flex: 'none' }} onClick={async () => { await api('/api/auth/logout', {}); nav('/coach/login', { replace: true }); }}>{t('logOut')}</button>
       </div>
       {gymSheet && <GymSheet gym={gymSheet === 'new' ? null : gymSheet} onClose={() => setGymSheet(null)} onSaved={closeAnd} />}

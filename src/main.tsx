@@ -9,6 +9,7 @@ import { CoachLayout, Placeholder, ToastProvider } from './coach/common';
 import Clients from './coach/Clients';
 import ClientForm from './coach/ClientForm';
 import ClientPage from './coach/ClientPage';
+import Archived from './coach/Archived';
 import SettingsPage from './coach/Settings';
 import './styles.css';
 
@@ -28,6 +29,7 @@ createRoot(document.getElementById('root')!).render(
       <Route path="clients/:id" element={<ClientPage />} />
       <Route path="clients/:id/edit" element={<ClientForm edit />} />
       <Route path="stats" element={<Placeholder title="stats" text="statsPlaceholder" />} />
+      <Route path="archived" element={<Archived />} />
       <Route path="settings" element={<SettingsPage />} />
     </Route>
   </Routes></BrowserRouter></ToastProvider></I18n></StrictMode>

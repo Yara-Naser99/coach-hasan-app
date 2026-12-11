@@ -13,7 +13,7 @@ const validDate = (s: unknown) => typeof s === 'string' && ISO.test(s) && !Numbe
 
 const CLIENT_SELECT = `
   c.id, c.name, c.phone, c.lang, c.currency, c.gym_id, g.name AS gym_name, g.logo_url,
-  (c.archived_at IS NOT NULL) AS archived, (c.user_id IS NOT NULL) AS has_login, u.username,
+  (c.archived_at IS NOT NULL) AS archived, to_char(c.archived_at AT TIME ZONE $1, 'YYYY-MM-DD') AS archived_on, (c.user_id IS NOT NULL) AS has_login, u.username,
   p.id AS package_id, p.classes_total, p.price_minor, p.valid_until::text AS valid_until, p.starts_on::text AS package_starts,
   pt.name AS package_name,
   COALESCE((SELECT sum(amount_minor) FROM payments pay WHERE pay.package_id = p.id AND pay.voided_at IS NULL), 0)::int AS paid_minor,
