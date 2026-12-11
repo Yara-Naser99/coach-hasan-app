@@ -100,12 +100,6 @@ export default function ClientForm({ edit = false }: { edit?: boolean }) {
         </>}
         {edit && <>
           <div className="card2 dash"><p className="mutc">{t('editNote')}</p></div>
-          {client && <div className="card2"><h2 className="lbl">{t('archive')}</h2>
-            <p className="mutc">{ui === 'ar' ? t('archiveText', { name: client.name }) : t('archiveText', { name: firstName(client.name) }).replace('{pro}', 'His').replace('{obj}', 'him')}</p>
-            <button type="button" className="b2 danger" style={{ flex: 'none' }} onClick={async () => {
-              if (!confirm(t('archiveConfirm'))) return;
-              const r = await api(`/api/coach/clients/${id}/archive`, {}); if (r.ok) nav('/coach/clients');
-            }}>{t('archiveBtn')}</button></div>}
         </>}
         {err && <div className="err" role="alert">{err}</div>}
         <button className="b2 pri" style={{ flex: 'none', minHeight: 52, marginTop: 'auto' }} disabled={busy}>{busy ? t('saving') : t(edit ? 'saveChanges' : 'saveSend')}</button>

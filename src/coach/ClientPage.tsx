@@ -26,6 +26,10 @@ export default function ClientPage() {
           <Link to={`/coach/clients/${c.id}/edit`} className="b2 pri" aria-label={t('edit')} title={t('edit')} style={{ flex: 'none', width: 40, height: 40, minHeight: 40, padding: 0, borderRadius: 999 }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
           </Link>
+          <button className="b2" aria-label={t('archiveBtn')} title={t('archiveBtn')} style={{ flex: 'none', width: 40, height: 40, minHeight: 40, padding: 0, borderRadius: 999, background: '#FFF1D6', color: '#B45309', border: 0 }}
+            onClick={async () => { if (!confirm(t('archiveConfirm'))) return; const r = await api(`/api/coach/clients/${c.id}/archive`, {}); if (r.ok) nav('/coach/clients'); }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7h18v4H3z" /><path d="M5 11v8h14v-8M10 15h4" /></svg>
+          </button>
         </div>
         <div className="card2 glow">
           {hasPkg ? <><p className="lbl">{t('packageOf', { n: c.classes_total })}</p><p className="big">{t('leftN', { n: c.classes_left ?? 0 })}</p>
