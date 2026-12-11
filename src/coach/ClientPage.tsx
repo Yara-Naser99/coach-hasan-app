@@ -44,7 +44,6 @@ export default function ClientPage() {
             {c.membership_days_left !== null && <span className={'tag ' + (c.membership_days_left < 0 ? 'bad' : c.membership_days_left <= 7 ? 'warn' : 'ok')}>{c.membership_days_left < 0 ? t('expired') : t('daysLeft', { n: lang === 'ar' ? daysText(c.membership_days_left, 'ar') : c.membership_days_left })}</span>}</div>
           <div className="row"><div><b>{t(c.membership_kind === 'monthly' ? 'monthly' : 'entriesMembership')}</b><p className="mutc">{dmy(c.membership_starts!, false)} {lang === 'ar' ? '←' : '→'} {dmy(c.membership_ends!, false)}</p></div>
             <button className="b2 pri" style={{ flex: 'none' }} {...soon}>{t('renew')}</button></div>
-          {c.membership_ends && hasPkg && (c.classes_left ?? 0) > 0 && c.membership_days_left !== null && c.membership_days_left <= 7 && <div className="err" role="alert">{t(c.membership_days_left < 0 ? 'gymWarnExpired' : 'gymWarnSoon', { name: firstName(c.name), m: dmy(c.membership_ends, false), n: c.classes_left ?? 0 })}</div>}
         </div>}
         <div className="card2">
           <h2 className="lbl">{t('payments')}</h2>
