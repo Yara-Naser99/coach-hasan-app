@@ -216,6 +216,14 @@ test('classes: book, schedule, move, status', async () => {
   const past = await (await book(bara.id, '2020-01-01', '09:00')).json();
   assert.equal((await get('/api/coach/schedule?from=2020-01-01&to=2020-01-01'))[0].status, 'pending');
   assert.equal((await call('POST', `/api/coach/classes/${past.id}/status`, { status: 'no_show' }, coach)).status, 200);
+  // a cancelled class is not deducted and frees its slot
+  const c0 = await get(`/api/coach/clients/${bara.id}`);
+  const cx = await (await book(bara.id, '2099-01-20', '10:00')).json();
+  assert.equal((await get(`/api/coach/clients/${bara.id}`)).bookable, c0.bookable - 1);
+  assert.equal((await call('POST', `/api/coach/classes/${cx.id}/status`, { status: 'cancelled' }, coach)).status, 200);
+  const c1 = await get(`/api/coach/clients/${bara.id}`);
+  assert.deepEqual([c1.classes_left, c1.bookable], [c0.classes_left, c0.bookable]);
+  assert.equal((await book(bara.id, '2099-01-20', '10:00')).status, 201, 'the cancelled slot can be booked again');
   // trainees cannot book
   assert.equal((await call('POST', '/api/coach/classes', { client_id: bara.id, date: '2099-01-09', time: '10:00' }, trainee)).status, 403);
 });

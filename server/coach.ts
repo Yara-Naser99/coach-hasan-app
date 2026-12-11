@@ -18,8 +18,8 @@ const CLIENT_SELECT = `
   EXISTS (SELECT 1 FROM payments px WHERE px.client_id = c.id AND px.voided_at IS NULL) AS has_payments,
   pt.name AS package_name,
   COALESCE((SELECT sum(amount_minor) FROM payments pay WHERE pay.package_id = p.id AND pay.voided_at IS NULL), 0)::int AS paid_minor,
-  (SELECT count(*) FROM classes cl WHERE cl.package_id = p.id AND cl.status IN ('completed','cancelled','no_show'))::int AS classes_used,
-  (SELECT count(*) FROM classes cl WHERE cl.package_id = p.id)::int AS classes_booked,
+  (SELECT count(*) FROM classes cl WHERE cl.package_id = p.id AND cl.status IN ('completed','no_show'))::int AS classes_used,
+  (SELECT count(*) FROM classes cl WHERE cl.package_id = p.id AND cl.status <> 'cancelled')::int AS classes_booked,
   m.id AS membership_id, m.kind AS membership_kind, m.starts_on::text AS membership_starts, m.ends_on::text AS membership_ends,
   m.entries_total, m.entries_used,
   (m.ends_on - (now() AT TIME ZONE $1)::date)::int AS membership_days_left`;
