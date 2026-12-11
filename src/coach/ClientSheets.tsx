@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../lib/api';
 import { dictFor, useI18n, type Key } from '../lib/i18n';
-import { classWhen, dmy, firstName, fromMinor, money, parseDmy, SYMBOL, toMinor, todayIso, whatsapp } from '../lib/format';
+import { addDaysIso, classWhen, dmy, firstName, fromMinor, money, parseDmy, SYMBOL, toMinor, todayIso, whatsapp } from '../lib/format';
 import { copyText, Sheet, useToast, type Client, type Settings } from './common';
 
 const errText = (t: (k: Key) => string, code: string) => t(('err_' + code) as Key) || t('generic');
@@ -41,6 +41,8 @@ export function PackageSheet({ client, settings, onClose, onSaved }: { client: C
   const [paid, setPaid] = useState('0');
   const [starts, setStarts] = useState(dmy(client.package_id && client.valid_until >= todayIso() ? client.valid_until : todayIso()));
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const running = !!client.package_id && (client.classes_left ?? 0) > 0 && client.valid_until >= todayIso();
+  const chosen = types.find((x) => x.id === type);
   const pick = (v: string) => { setType(v); const p = types.find((x) => x.id === v); if (p) setPrice(fromMinor(p.price_minor)); };
   async function save(e: FormEvent) {
     e.preventDefault(); setErr('');
@@ -48,20 +50,21 @@ export function PackageSheet({ client, settings, onClose, onSaved }: { client: C
     if (pm === null || fp === null) return setErr(t('err_amount_invalid'));
     if (!sd) return setErr(t('err_dates_invalid'));
     setBusy(true); const r = await api(`/api/coach/clients/${client.id}/packages`, { package_type_id: type, price_minor: pm, first_payment_minor: fp, starts_on: sd }); setBusy(false);
-    if (r.ok) { toast(t('pkgAdded', { d: starts })); onSaved(); } else setErr(errText(t, r.data.error));
+    if (r.ok) { toast(r.data.extended ? t('pkgExtended', { n: (client.classes_left ?? 0) + (chosen?.classes ?? 0) }) : t('pkgAdded', { d: starts })); onSaved(); } else setErr(errText(t, r.data.error));
   }
   return (
     <Sheet onClose={onClose}><form onSubmit={save} style={{ display: 'contents' }}>
       <div className="row"><h2 className="stitle">{t('npTitle')}</h2><button type="button" className="scancel" onClick={onClose}>{t('cancel')}</button></div>
-      <p className="mutc">{t('npFor', { name: client.name })}</p>
+      <p className="mutc">{t(running ? 'npForAdd' : 'npFor', { name: client.name })}</p>
       <div className="row" style={{ alignItems: 'flex-start' }}>
         <div className="fld2"><label htmlFor="npt">{t('packageType')}</label><select id="npt" className="in2" value={type} onChange={(e) => pick(e.target.value)}>{types.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
         <div className="fld2"><label htmlFor="npp">{t('price')}</label><input id="npp" className="in2" placeholder={t('price')} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} dir="ltr" required /></div>
       </div>
       <div className="row" style={{ alignItems: 'flex-start' }}>
         <div className="fld2"><label htmlFor="npf">{t('firstPayment')}</label><input id="npf" className="in2" placeholder={t('firstPayment')} inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} dir="ltr" required /></div>
-        <div className="fld2"><label htmlFor="nps">{t('starts')}</label><input id="nps" className="in2" placeholder={t('starts')} value={starts} onChange={(e) => setStarts(e.target.value)} dir="ltr" required /></div>
+        {!running && <div className="fld2"><label htmlFor="nps">{t('starts')}</label><input id="nps" className="in2" placeholder={t('starts')} value={starts} onChange={(e) => setStarts(e.target.value)} dir="ltr" required /></div>}
       </div>
+      {running && chosen && <div className="card2 dash"><p className="mutc">{t('npAdds', { n: chosen.classes, a: client.classes_left ?? 0, b: (client.classes_left ?? 0) + chosen.classes, d: dmy(addDaysIso(client.valid_until, chosen.valid_days), false) })}</p></div>}
       {err && <div className="err" role="alert">{err}</div>}
       <button className="b2 pri" style={{ flex: 'none', minHeight: 52 }} disabled={busy}>{t('startPackage')}</button>
     </form></Sheet>

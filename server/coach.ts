@@ -126,16 +126,32 @@ async function newPackage(id: string, b: any) {
   if (!UUID.test(b.package_type_id ?? '')) return bad('choice_required');
   if (!intIn(b.price_minor, 0, 100_000_000) || !intIn(b.first_payment_minor, 0, 100_000_000)) return bad('amount_invalid');
   if (b.first_payment_minor > b.price_minor) return bad('payment_exceeds_price');
-  if (!validDate(b.starts_on)) return bad('dates_invalid');
   const type = (await sql`SELECT id, name, classes, valid_days FROM package_types WHERE id = ${b.package_type_id} AND active`)[0];
   if (!type) return bad('choice_invalid');
+
+  // Classes left on a package that is still valid are kept: buying again adds to that package.
+  const running = cur.package_id && cur.classes_total - cur.classes_used > 0
+    && (await raw(`SELECT $1::date >= ${TODAY} AS ok`, [cur.valid_until]))[0].ok;
+  if (running) {
+    await sql`UPDATE packages SET classes_total = classes_total + ${type.classes}, price_minor = price_minor + ${b.price_minor},
+      valid_until = valid_until + ${type.valid_days}::int WHERE id = ${cur.package_id}`;
+    let payId: string | null = null;
+    if (b.first_payment_minor > 0)
+      payId = (await raw(`INSERT INTO payments (client_id, package_id, amount_minor, paid_on) VALUES ($1, $2, $3, ${TODAY}) RETURNING id`, [id, cur.package_id, b.first_payment_minor]))[0].id;
+    await sql`INSERT INTO history (client_id, actor, kind, summary, details, undo) VALUES (${id}, 'coach', 'package_added', 'Package added',
+      ${JSON.stringify({ package: type.name, classes_added: type.classes, price_minor: b.price_minor, first_payment_minor: b.first_payment_minor, extended: true })}::jsonb,
+      ${JSON.stringify({ type: 'revert_extend', package_id: cur.package_id, classes: type.classes, price_minor: b.price_minor, days: type.valid_days, payment_id: payId })}::jsonb)`;
+    return json({ id: cur.package_id, extended: true }, 201);
+  }
+
+  if (!validDate(b.starts_on)) return bad('dates_invalid');
   const pkg = await sql`INSERT INTO packages (client_id, type_id, classes_total, price_minor, starts_on, valid_until)
     VALUES (${id}, ${type.id}, ${type.classes}, ${b.price_minor}, ${b.starts_on}::date, ${b.starts_on}::date + ${type.valid_days}::int) RETURNING id`;
   if (b.first_payment_minor > 0)
     await sql`INSERT INTO payments (client_id, package_id, amount_minor, paid_on) VALUES (${id}, ${pkg[0].id}, ${b.first_payment_minor}, (now() AT TIME ZONE ${APP_TZ})::date)`;
   await sql`INSERT INTO history (client_id, actor, kind, summary, details, undo) VALUES (${id}, 'coach', 'package_started', 'New package',
     ${JSON.stringify({ package: type.name, price_minor: b.price_minor, first_payment_minor: b.first_payment_minor, starts_on: b.starts_on })}::jsonb, ${JSON.stringify({ type: 'remove_package', package_id: pkg[0].id })}::jsonb)`;
-  return json({ id: pkg[0].id }, 201);
+  return json({ id: pkg[0].id, extended: false }, 201);
 }
 
 async function editClient(id: string, b: any) {

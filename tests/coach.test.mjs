@@ -147,23 +147,23 @@ test('log payment: updates paid/owed, refuses more than owed, a future date, no 
   assert.equal(h.length, 2); assert.equal(h[0].undo.type, 'void_payment');
 });
 
-test('new package starts later, keeps the current one shown until it begins, first payment checked', async () => {
+test('new package adds to a running package; after it ends a fresh one starts', async () => {
   const list = await get('/api/coach/clients');
-  const tariq = list.find((c) => c.name === 'طارق عواودة');
   const type = (await get('/api/coach/settings')).package_types[0];
-  const future = new Date(Date.now() + 24 * 86400000).toISOString().slice(0, 10);
-  const bad = await call('POST', `/api/coach/clients/${tariq.id}/packages`, { package_type_id: type.id, price_minor: 120000, first_payment_minor: 130000, starts_on: future }, coach);
-  assert.equal((await bad.json()).error, 'payment_exceeds_price');
-  assert.equal((await call('POST', `/api/coach/clients/${tariq.id}/packages`, { package_type_id: type.id, price_minor: 120000, first_payment_minor: 0, starts_on: future }, trainee)).status, 403);
-  const ok = await call('POST', `/api/coach/clients/${tariq.id}/packages`, { package_type_id: type.id, price_minor: 120000, first_payment_minor: 50000, starts_on: future }, coach);
-  assert.equal(ok.status, 201);
+  const tariq = list.find((c) => c.name === 'طارق عواودة'); // 10 left, valid 24 more days, fully paid
+  const post = (cid, b, who = coach) => call('POST', `/api/coach/clients/${cid}/packages`, b, who);
+  const body = { package_type_id: type.id, price_minor: 120000, first_payment_minor: 50000, starts_on: new Date().toISOString().slice(0, 10) };
+  assert.equal((await (await post(tariq.id, { ...body, first_payment_minor: 130000 })).json()).error, 'payment_exceeds_price');
+  assert.equal((await post(tariq.id, body, trainee)).status, 403);
+  const r = await post(tariq.id, body);
+  assert.equal(r.status, 201); assert.equal((await r.json()).extended, true);
   const d = await get(`/api/coach/clients/${tariq.id}`);
-  assert.equal(d.classes_left, 10, 'the running package is still the one shown');
-  assert.equal(d.next_package.classes_total, 12);
-  // a package that starts today becomes the shown one
-  const today = new Date().toISOString().slice(0, 10);
+  assert.deepEqual([d.classes_total, d.classes_left, d.price_minor, d.paid_minor, d.owed_minor], [24, 22, 240000, 170000, 70000]);
+  // an exhausted package starts a fresh one
   const abi = list.find((c) => c.name === 'أبي شرار');
-  await call('POST', `/api/coach/clients/${abi.id}/packages`, { package_type_id: type.id, price_minor: 120000, first_payment_minor: 120000, starts_on: today }, coach);
+  await sql`UPDATE packages SET valid_until = (now() - interval '3 days')::date WHERE client_id = ${abi.id}`;
+  const f = await post(abi.id, { ...body, first_payment_minor: 0 });
+  assert.equal((await f.json()).extended, false);
   const a = await get(`/api/coach/clients/${abi.id}`);
-  assert.deepEqual([a.classes_left, a.owed_minor], [12, 0]);
+  assert.deepEqual([a.classes_total, a.classes_left], [12, 12]);
 });
