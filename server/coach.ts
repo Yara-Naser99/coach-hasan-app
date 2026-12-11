@@ -232,7 +232,7 @@ async function bookClass(b: any) {
   if (!cur || cur.archived) return bad('not_found', 404);
   if (!cur.package_id) return bad('no_package');
   if (cur.classes_total - cur.classes_booked <= 0) return bad('no_classes_left');
-  if ((await raw(`SELECT 1 FROM classes WHERE client_id = $1 AND starts_at = ${LOCAL_TS('2', '3')} AND status <> 'cancelled'`, [b.client_id, b.date, b.time])).length) return bad('already_booked', 409);
+  if ((await raw(`SELECT 1 FROM classes WHERE starts_at = ${LOCAL_TS('1', '2')} AND status <> 'cancelled'`, [b.date, b.time])).length) return bad('slot_taken', 409);
   const r = await raw(`INSERT INTO classes (client_id, package_id, gym_id, starts_at) VALUES ($1, $2, $3, ${LOCAL_TS('4', '5')}) RETURNING id`, [b.client_id, cur.package_id, cur.gym_id, b.date, b.time]);
   await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${b.client_id}, 'coach', 'class_booked', 'Class booked', ${JSON.stringify({ class_id: r[0].id, date: b.date, time: b.time })}::jsonb)`;
   return json({ id: r[0].id, after_membership: !!cur.membership_ends && b.date > cur.membership_ends }, 201);
@@ -243,7 +243,7 @@ async function moveClass(id: string, b: any) {
   const k = (await sql`SELECT id, client_id, status FROM classes WHERE id = ${id}`)[0];
   if (!k) return bad('not_found', 404);
   if (!['scheduled', 'pending'].includes(k.status)) return bad('class_closed');
-  if ((await raw(`SELECT 1 FROM classes WHERE client_id = $1 AND id <> $2 AND starts_at = ${LOCAL_TS('3', '4')} AND status <> 'cancelled'`, [k.client_id, id, b.date, b.time])).length) return bad('already_booked', 409);
+  if ((await raw(`SELECT 1 FROM classes WHERE id <> $3 AND starts_at = ${LOCAL_TS('1', '2')} AND status <> 'cancelled'`, [b.date, b.time, id])).length) return bad('slot_taken', 409);
   await raw(`UPDATE classes SET starts_at = ${LOCAL_TS('1', '2')} WHERE id = $3`, [b.date, b.time, id]);
   const m = (await sql`SELECT ends_on::text AS ends FROM memberships WHERE client_id = ${k.client_id} ORDER BY created_at DESC LIMIT 1`)[0];
   await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${k.client_id}, 'coach', 'class_moved', 'Class moved', ${JSON.stringify({ class_id: id, date: b.date, time: b.time })}::jsonb)`;

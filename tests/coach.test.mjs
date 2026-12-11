@@ -191,6 +191,9 @@ test('classes: book, schedule, move, status', async () => {
   const k = await ok.json();
   assert.equal(k.after_membership, true, 'after the gym membership end date: a warning flag, not a block');
   assert.equal((await book(bara.id, '2099-01-05', '16:00')).status, 409, 'same client, same time');
+  const other = list.find((c) => c.name.startsWith('Hamza'));
+  assert.equal((await book(other.id, '2099-01-05', '16:00')).status, 409, 'another client at the same time');
+  assert.equal((await book(other.id, '2099-01-08', '16:00')).status, 201, 'a different day is fine');
   assert.equal((await book(bara.id, '2099-02-30', '16:00')).status, 400);
   assert.equal((await book(bara.id, '2099-01-06', '25:00')).status, 400);
   // schedule shows it at local time with a session number
