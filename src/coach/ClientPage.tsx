@@ -1,0 +1,61 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { api } from '../lib/api';
+import { useI18n } from '../lib/i18n';
+import { classWhen, daysText, dmy, money } from '../lib/format';
+import { GymDot, Header, type Client } from './common';
+import { LinkSheet } from './Sheets';
+
+const ST: Record<string, [string, string]> = { scheduled: ['stScheduled', ''], pending: ['stPending', 'warn'], completed: ['stCompleted', 'ok'], cancelled: ['stCancelled', ''], no_show: ['stNoShow', 'warn'] };
+
+export default function ClientPage() {
+  const { id } = useParams(); const nav = useNavigate();
+  const { t, lang } = useI18n();
+  const [c, setC] = useState<Client | null>(null);
+  const [sheet, setSheet] = useState(false);
+  useEffect(() => { api('/api/coach/clients/' + id).then((r) => (r.ok ? setC(r.data) : nav('/coach/clients'))); }, [id]);
+  if (!c) return null;
+  const soon = { disabled: true, title: t('laterSlice') } as const;
+  const hasPkg = !!c.package_id;
+  return (
+    <>
+      <Header left={<Link to="/coach/clients" className="back">{t('back')}</Link>} />
+      <div className="cmain">
+        <div className="row" style={{ justifyContent: 'flex-start', gap: 14 }}>
+          <div style={{ flex: 1 }}><h1 style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em' }}>{c.name}</h1><p className="mutc gymline"><GymDot name={c.gym_name} />{c.gym_name}</p></div>
+          <Link to={`/coach/clients/${c.id}/edit`} className="b2 pri" aria-label={t('edit')} title={t('edit')} style={{ flex: 'none', width: 40, height: 40, minHeight: 40, padding: 0, borderRadius: 999 }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
+          </Link>
+        </div>
+        <div className="card2 glow">
+          {hasPkg ? <><p className="lbl">{t('packageOf', { n: c.classes_total })}</p><p className="big">{t('leftN', { n: c.classes_left ?? 0 })}</p>
+            <div><span className="tag">{t('validUntil', { d: dmy(c.valid_until, false) })}</span></div></> : <p className="mutc">{t('noPackage')}</p>}
+        </div>
+        {c.membership_kind && <div className="card2">
+          <div className="row"><h2 className="lbl">{t('gymMembership')}</h2>
+            {c.membership_days_left !== null && <span className={'tag ' + (c.membership_days_left <= 7 ? 'warn' : 'ok')}>{c.membership_days_left < 0 ? t('expired') : t('daysLeft', { n: lang === 'ar' ? daysText(c.membership_days_left, 'ar') : c.membership_days_left })}</span>}</div>
+          <div className="row"><div><b>{t(c.membership_kind === 'monthly' ? 'monthly' : 'entriesMembership')}</b><p className="mutc">{dmy(c.membership_starts!, false)} {lang === 'ar' ? '←' : '→'} {dmy(c.membership_ends!, false)}</p></div>
+            <button className="b2 pri" style={{ flex: 'none' }} {...soon}>{t('renew')}</button></div>
+        </div>}
+        <div className="card2">
+          <h2 className="lbl">{t('payments')}</h2>
+          {hasPkg && <div className="row" style={{ background: '#F4F6FB', borderRadius: 16, padding: '12px 14px' }}>
+            <div><p className="mutc">{t('priceL')}</p><b>{money(c.price_minor, c.currency)}</b></div>
+            <div><p className="mutc">{t('paidL')}</p><b style={{ color: '#0E8F63' }}>{money(c.paid_minor, c.currency)}</b></div>
+            <div><p className="mutc">{t('leftL')}</p><b style={{ color: c.owed_minor ? '#B45309' : undefined }}>{money(c.owed_minor, c.currency)}</b></div></div>}
+          <p className="lbl" style={{ marginTop: 4 }}>{t('paymentLog')}</p>
+          {c.payments?.length ? c.payments.map((p) => <div className="row" key={p.id}><span className="mutc">{dmy(p.paid_on, false)}</span><b>{money(p.amount_minor, c.currency)}</b></div>) : <p className="mutc">{t('noPayments')}</p>}
+          <button className="b2 pri" style={{ flex: 'none' }} {...soon}>{t('logPayment')}</button>
+        </div>
+        <div className="card2">
+          <h2 className="lbl">{t('classes')}</h2>
+          {c.classes?.length ? c.classes.map((k) => { const [key, cls] = ST[k.status] ?? ['stScheduled', '']; return (
+            <div className="row" key={k.id}><span>{classWhen(k.starts_at, lang)}</span><span className={'tag ' + cls}>{t(key as any)}</span></div>); }) : <p className="mutc">{t('noClasses')}</p>}
+        </div>
+        <div className="row"><button className="b2" {...soon}>{t('copyReminder')}</button><button className="b2" onClick={() => setSheet(true)}>{c.has_login ? t('sendReset') : t('recoverSetup')}</button></div>
+        <div className="row"><button className="b2" {...soon}>{t('newPackage')}</button><button className="b2" {...soon}>{t('history')}</button></div>
+      </div>
+      {sheet && <LinkSheet client={c} onClose={() => setSheet(false)} />}
+    </>
+  );
+}

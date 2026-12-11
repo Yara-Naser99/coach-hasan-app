@@ -1,4 +1,6 @@
 import { sql } from './db.ts';
+import { coachRoutes } from './coach.ts';
+import { currentUser } from './session.ts';
 import { hashPassword, verifyPassword, DUMMY_HASH, newToken, sha256, sessionCookie, readCookie, SESSION_DAYS } from './auth.ts';
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -14,13 +16,6 @@ async function startSession(userId: string) {
   return sessionCookie(token);
 }
 
-export async function currentUser(req: Request) {
-  const t = readCookie(req, 'sid');
-  if (!t) return null;
-  const rows = await sql`SELECT u.id, u.role, u.username, u.lang FROM sessions s JOIN users u ON u.id = s.user_id
-                         WHERE s.token_hash = ${sha256(t)} AND s.expires_at > now()`;
-  return rows[0] ?? null;
-}
 
 async function login(body: any) {
   const username = normUsername(body.username);
@@ -105,5 +100,6 @@ export async function handle(req: Request): Promise<Response> {
   const inv = path.match(/^\/api\/invite\/([^/]+)(\/accept)?$/);
   if (inv && m === 'GET' && !inv[2]) return inviteInfo(inv[1]);
   if (inv && m === 'POST' && inv[2]) return acceptInvite(inv[1], body);
+  if (path.startsWith('/api/coach/')) { const r = await coachRoutes(req, path, body); if (r) return r; }
   return json({ error: 'not_found' }, 404);
 }

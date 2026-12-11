@@ -31,7 +31,41 @@ const dict = {
     loading: 'Loading…',
     comingCoach: 'Signed in as coach. The Schedule is built in the next slice.',
     comingClient: 'Signed in. Your Home is built in a later slice.',
-    logOut: 'Log out',
+    logOut: 'Log out', linkHint: '[one-time link, valid 24 hours]',
+    navSchedule: 'Schedule', navClients: 'Clients', navStats: 'Stats', navSettings: 'Settings',
+    clients: 'Clients', searchClients: 'Search by name or phone', addClient: '+ Add client', noClients: 'No clients yet. Add your first one.', noMatch: 'No clients match your search.',
+    allGyms: 'All gyms', leftOf: 'of', left: 'left', owed: 'owed', paid: 'Paid', expired: 'Expired',
+    cancel: '< Cancel', back: '< Clients',
+    addClientTitle: 'Add client', editClientTitle: 'Edit client',
+    name: 'Name', phone: 'Phone', phonePh: '59X XXX XXX', clientLang: 'Client language', gym: 'Gym', packageType: 'Package type', currency: 'Currency',
+    price: 'Price', firstPayment: 'First payment', membershipMonthly: 'Gym membership · Monthly', starts: 'Starts', ends: 'Ends', datePh: 'dd/mm/yyyy',
+    inviteMessage: 'Invite message', saveSend: 'Save and send on WhatsApp', saving: 'Saving…', saveChanges: 'Save changes',
+    ils: '₪ ILS', usd: '$ USD',
+    err_name_required: 'Enter a name.', err_phone_invalid: 'Enter a valid phone number.', err_amount_invalid: 'Enter valid amounts.',
+    err_payment_exceeds_price: 'The first payment cannot be more than the price.', err_dates_invalid: 'Enter valid dates. The end date must be after the start date.',
+    err_choice_required: 'Choose a gym and a package type.', err_choice_invalid: 'That gym or package type is no longer available.', err_name_taken: 'That name is already used.',
+    err_values_invalid: 'Check the numbers and try again.', err_hours_invalid: 'Enter a valid number of hours.',
+    added: 'added', sendInvite: 'Send him the invite so he can set up his login.', sendInviteF: 'Send them the invite so they can set up their login.',
+    copyLink: 'Copy link', copied: 'Copied', sendWhatsapp: 'Send on WhatsApp', done: 'Done',
+    inviteText: 'Hi {name}, your training account is ready. Tap the link to set up your login: {link}',
+    resetText: 'Hi {name}, tap the link to set a new password: {link}',
+    inviteTextPreview: 'Hi {name}, your training account is ready. Tap the link to set up your login: [one-time link, valid 24 hours]',
+    edit: 'Edit', packageOf: '{n}-class package', leftN: '{n} left', validUntil: 'Valid until {d}', gymMembership: 'Gym membership', daysLeft: '{n} days left', monthly: 'Monthly', entriesMembership: 'Entries',
+    renew: 'Renew', payments: 'Payments', priceL: 'Price', paidL: 'Paid', leftL: 'Left', paymentLog: 'Payment log', logPayment: '+ Log payment',
+    classes: 'Classes', stScheduled: 'Scheduled', stPending: 'Pending', stCompleted: 'Completed', stCancelled: 'Cancelled', stNoShow: 'No-show',
+    copyReminder: 'Copy reminder', sendReset: 'Send reset link', newPackage: 'New package', history: 'History', laterSlice: 'Coming in a later build step',
+    noPackage: 'No package yet', noPayments: 'No payments yet', noClasses: 'No classes yet',
+    editNote: 'Package, price and gym membership are changed from the client page. Currency applies to new packages and payments.',
+    archive: 'Archive', archiveText: 'Hides {name} from your lists. {pro} history is kept and you can restore {obj} any time.', archiveBtn: 'Archive client', archiveConfirm: 'Archive this client?',
+    recoverPassword: 'Recover password', close: 'Close',
+    resetExplain: 'Create a one-time link so {name} can choose a new password. {pro} old password stops working once {sub} uses it.',
+    setupExplain: '{name} has not set up a login yet. Create a new one-time setup link.', linkNote: 'The link works once and expires after 24 hours.', makeLink: 'Create link', recoverSetup: 'New setup link',
+    settings: 'Settings', gyms: 'Gyms', add: '+ Add', packageTypes: 'Package types', rules: 'Rules', autoConfirm: 'Auto-confirm a class after', hoursN: '{n} hours',
+    reminders: 'Reminders', remindersNote: 'Needs the app on your home screen', turnOn: 'Turn on',
+    addGym: 'Add gym', editGym: 'Edit gym', gymName: 'Gym name', logo: 'Logo (optional)', uploadImage: 'Upload image', saveGym: 'Save gym',
+    addPackage: 'Add package type', editPackage: 'Edit package type', classesL: 'Classes', validDays: 'Valid for (days)', savePackage: 'Save package type',
+    classesPrice: '{c} classes · {p}',
+    schedulePlaceholder: 'The Schedule is built in a later step.', statsPlaceholder: 'Stats are built in a later step.', stats: 'Stats', schedule: 'Schedule',
   },
   ar: {
     toggle: 'EN',
@@ -62,12 +96,51 @@ const dict = {
     loading: 'جارٍ التحميل…',
     comingCoach: 'تم الدخول كمدرب. الجدول يُبنى في المرحلة التالية.',
     comingClient: 'تم الدخول. الصفحة الرئيسية تُبنى في مرحلة لاحقة.',
-    logOut: 'تسجيل الخروج',
+    logOut: 'تسجيل الخروج', linkHint: '[رابط لمرة واحدة، صالح 24 ساعة]',
+    navSchedule: 'الجدول', navClients: 'المتدربون', navStats: 'الإحصائيات', navSettings: 'الإعدادات',
+    clients: 'المتدربون', searchClients: 'ابحث بالاسم أو الهاتف', addClient: '+ إضافة متدرب', noClients: 'لا يوجد متدربون بعد. أضف أول متدرب.', noMatch: 'لا يوجد متدربون مطابقون للبحث.',
+    allGyms: 'كل النوادي', leftOf: 'من', left: 'متبقية', owed: 'مستحقة', paid: 'مدفوع', expired: 'منتهية',
+    cancel: '> إلغاء', back: '> المتدربون',
+    addClientTitle: 'إضافة متدرب', editClientTitle: 'تعديل المتدرب',
+    name: 'الاسم', phone: 'الهاتف', phonePh: '59X XXX XXX', clientLang: 'لغة المتدرب', gym: 'النادي', packageType: 'نوع الباقة', currency: 'العملة',
+    price: 'السعر', firstPayment: 'الدفعة الأولى', membershipMonthly: 'العضوية في النادي · شهري', starts: 'تبدأ', ends: 'تنتهي', datePh: 'يوم/شهر/سنة',
+    inviteMessage: 'رسالة الدعوة', saveSend: 'حفظ وإرسال عبر واتساب', saving: 'جارٍ الحفظ…', saveChanges: 'حفظ التغييرات',
+    ils: '₪ شيكل', usd: '$ دولار',
+    err_name_required: 'أدخل الاسم.', err_phone_invalid: 'أدخل رقم هاتف صحيحاً.', err_amount_invalid: 'أدخل مبالغ صحيحة.',
+    err_payment_exceeds_price: 'لا يمكن أن تتجاوز الدفعة الأولى السعر.', err_dates_invalid: 'أدخل تواريخ صحيحة. يجب أن يكون تاريخ الانتهاء بعد البداية.',
+    err_choice_required: 'اختر النادي ونوع الباقة.', err_choice_invalid: 'هذا النادي أو نوع الباقة لم يعد متاحاً.', err_name_taken: 'هذا الاسم مستخدم بالفعل.',
+    err_values_invalid: 'تحقق من الأرقام وحاول مرة أخرى.', err_hours_invalid: 'أدخل عدد ساعات صحيحاً.',
+    added: 'تمت إضافة', sendInvite: 'أرسل له الدعوة لتُعدّ تسجيل الدخول.', sendInviteF: 'أرسل لها الدعوة لتُعدّ تسجيل الدخول.',
+    copyLink: 'نسخ الرابط', copied: 'تم النسخ', sendWhatsapp: 'إرسال عبر واتساب', done: 'تم',
+    inviteText: 'مرحباً {name}، حسابك التدريبي جاهز. اضغط على الرابط لإعداد تسجيل الدخول: {link}',
+    resetText: 'مرحباً {name}، اضغط على الرابط لتعيين كلمة مرور جديدة: {link}',
+    inviteTextPreview: 'مرحباً {name}، حسابك التدريبي جاهز. اضغط على الرابط لإعداد تسجيل الدخول: [رابط لمرة واحدة، صالح 24 ساعة]',
+    edit: 'تعديل', packageOf: 'باقة {n} حصة', leftN: '{n} متبقية', validUntil: 'صالحة حتى {d}', gymMembership: 'العضوية في النادي', daysLeft: 'متبقي {n}', monthly: 'شهري', entriesMembership: 'دخولات',
+    renew: 'تجديد', payments: 'المدفوعات', priceL: 'السعر', paidL: 'مدفوع', leftL: 'المتبقي', paymentLog: 'سجل المدفوعات', logPayment: '+ تسجيل دفعة',
+    classes: 'الحصص', stScheduled: 'مجدولة', stPending: 'بانتظار التأكيد', stCompleted: 'مكتملة', stCancelled: 'ملغاة', stNoShow: 'غياب',
+    copyReminder: 'نسخ تذكير', sendReset: 'إرسال رابط إعادة تعيين', newPackage: 'باقة جديدة', history: 'السجل', laterSlice: 'يأتي في خطوة لاحقة',
+    noPackage: 'لا توجد باقة بعد', noPayments: 'لا توجد دفعات بعد', noClasses: 'لا توجد حصص بعد',
+    editNote: 'تُعدَّل الباقة والسعر وعضوية النادي من صفحة المتدرب. تسري العملة على الباقات والدفعات الجديدة.',
+    archive: 'الأرشفة', archiveText: 'يُخفى {name} من قوائمك ويبقى سجله محفوظاً. يمكنك استعادته في أي وقت.', archiveBtn: 'أرشفة المتدرب', archiveConfirm: 'أرشفة هذا المتدرب؟',
+    recoverPassword: 'استرجاع كلمة السر', close: 'إغلاق',
+    resetExplain: 'أنشئ رابطاً لمرة واحدة لتختار {name} كلمة مرور جديدة. تتوقف كلمة المرور القديمة بمجرد استخدامه.',
+    setupExplain: 'لم يُعدّ {name} تسجيل الدخول بعد. أنشئ رابط إعداد جديداً لمرة واحدة.', linkNote: 'يعمل الرابط مرة واحدة وينتهي بعد 24 ساعة.', makeLink: 'إنشاء الرابط', recoverSetup: 'رابط إعداد جديد',
+    settings: 'الإعدادات', gyms: 'النوادي', add: '+ إضافة', packageTypes: 'أنواع الباقات', rules: 'القواعد', autoConfirm: 'تأكيد الحصة تلقائياً بعد', hoursN: '{n} ساعة',
+    reminders: 'التذكيرات', remindersNote: 'تتطلب إضافة التطبيق إلى الشاشة الرئيسية', turnOn: 'تفعيل',
+    addGym: 'إضافة نادي', editGym: 'تعديل النادي', gymName: 'اسم النادي', logo: 'الشعار (اختياري)', uploadImage: 'رفع صورة', saveGym: 'حفظ النادي',
+    addPackage: 'إضافة نوع باقة', editPackage: 'تعديل نوع الباقة', classesL: 'الحصص', validDays: 'الصلاحية (أيام)', savePackage: 'حفظ نوع الباقة',
+    classesPrice: '{c} حصة · {p}',
+    schedulePlaceholder: 'الجدول يُبنى في خطوة لاحقة.', statsPlaceholder: 'الإحصائيات تُبنى في خطوة لاحقة.', stats: 'الإحصائيات', schedule: 'الجدول',
   },
 } as const;
 export type Key = keyof typeof dict.en;
+export function dictFor(lang: Lang, k: Key, v?: Record<string, string | number>) {
+  let o: string = dict[lang][k];
+  for (const [a, b] of Object.entries(v ?? {})) o = o.split('{' + a + '}').join(String(b));
+  return o;
+}
 
-const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: (k: Key) => string }>(null as any);
+const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: (k: Key, v?: Record<string, string | number>) => string }>(null as any);
 export function I18n({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(() => {
     const s = localStorage.getItem('lang');
@@ -78,6 +151,6 @@ export function I18n({ children }: { children: ReactNode }) {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }, [lang]);
-  return <Ctx.Provider value={{ lang, setLang, t: (k) => dict[lang][k] }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ lang, setLang, t: (k, v) => { let o: string = dict[lang][k]; for (const [a, b] of Object.entries(v ?? {})) o = o.split('{' + a + '}').join(String(b)); return o; } }}>{children}</Ctx.Provider>;
 }
 export const useI18n = () => useContext(Ctx);
