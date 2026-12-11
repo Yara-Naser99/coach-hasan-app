@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useI18n, type Key } from '../lib/i18n';
 import { fromMinor, money, toMinor } from '../lib/format';
-import { GymDot, Header, Sheet, type Settings } from './common';
+import { Header, Sheet, type Settings } from './common';
 
 type GymRow = Settings['gyms'][number]; type Pkg = Settings['package_types'][number];
 
@@ -70,7 +70,7 @@ export default function SettingsPage() {
       <div className="cmain">
         <div className="card2">
           <div className="row"><h2 className="lbl">{t('gyms')}</h2><button className="scancel" style={{ color: '#2F6FED', fontWeight: 600 }} onClick={() => setGymSheet('new')}>{t('add')}</button></div>
-          {s.gyms.filter((g) => g.active).map((g) => <div className="row" key={g.id}><span className="rowl"><GymDot name={g.name} /><b>{g.name}</b></span>
+          {s.gyms.filter((g) => g.active).map((g) => <div className="row" key={g.id}><b>{g.name}</b>
             <button className="tag" style={{ border: 0, cursor: 'pointer' }} onClick={() => setGymSheet(g)}><Pencil />{t('edit')}</button></div>)}
         </div>
         <div className="card2">

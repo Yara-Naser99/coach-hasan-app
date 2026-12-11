@@ -17,7 +17,6 @@ export function Header({ title, left }: { title?: string; left?: ReactNode }) {
   return <div className="ctop">{left ?? <h1>{title}</h1>}<GlobeToggle /></div>;
 }
 
-export const GymDot = ({ name }: { name?: string | null }) => <span className="gl" aria-hidden="true">{(name ?? '?').slice(0, 1).toUpperCase()}</span>;
 
 const NAV: { to: string; key: Key; icon: ReactNode }[] = [
   { to: '/coach/schedule', key: 'navSchedule', icon: <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></> },
