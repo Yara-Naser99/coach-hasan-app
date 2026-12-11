@@ -3,8 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { classWhen, daysText, dmy, money } from '../lib/format';
-import { Header, type Client } from './common';
+import { Header, type Client, type Settings } from './common';
 import { LinkSheet } from './Sheets';
+import { PackageSheet, PaymentSheet, ReminderSheet } from './ClientSheets';
 
 const ST: Record<string, [string, string]> = { scheduled: ['stScheduled', ''], pending: ['stPending', 'warn'], completed: ['stCompleted', 'ok'], cancelled: ['stCancelled', ''], no_show: ['stNoShow', 'warn'] };
 
@@ -12,8 +13,11 @@ export default function ClientPage() {
   const { id } = useParams(); const nav = useNavigate();
   const { t, lang } = useI18n();
   const [c, setC] = useState<Client | null>(null);
-  const [sheet, setSheet] = useState(false);
-  useEffect(() => { api('/api/coach/clients/' + id).then((r) => (r.ok ? setC(r.data) : nav('/coach/clients'))); }, [id]);
+  const [sheet, setSheet] = useState<null | 'link' | 'pay' | 'pkg' | 'rem'>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const load = () => api('/api/coach/clients/' + id).then((r) => (r.ok ? setC(r.data) : nav('/coach/clients')));
+  useEffect(() => { load(); api('/api/coach/settings').then((r) => r.ok && setSettings(r.data)); }, [id]);
+  const saved = () => { setSheet(null); load(); };
   if (!c) return null;
   const soon = { disabled: true, title: t('laterSlice') } as const;
   const hasPkg = !!c.package_id;
@@ -49,17 +53,20 @@ export default function ClientPage() {
             <div><p className="mutc">{t('leftL')}</p><b style={{ color: c.owed_minor ? '#B45309' : undefined }}>{money(c.owed_minor, c.currency)}</b></div></div>}
           <p className="lbl" style={{ marginTop: 4 }}>{t('paymentLog')}</p>
           {c.payments?.length ? c.payments.map((p) => <div className="row" key={p.id}><span className="mutc">{dmy(p.paid_on, false)}</span><b>{money(p.amount_minor, c.currency)}</b></div>) : <p className="mutc">{t('noPayments')}</p>}
-          <button className="b2 pri" style={{ flex: 'none' }} {...soon}>{t('logPayment')}</button>
+          <button className="b2 pri" style={{ flex: 'none' }} disabled={!hasPkg || c.owed_minor <= 0} onClick={() => setSheet('pay')}>{t('logPayment')}</button>
         </div>
         <div className="card2">
           <h2 className="lbl">{t('classes')}</h2>
           {c.classes?.length ? c.classes.map((k) => { const [key, cls] = ST[k.status] ?? ['stScheduled', '']; return (
             <div className="row" key={k.id}><span>{classWhen(k.starts_at, lang)}</span><span className={'tag ' + cls}>{t(key as any)}</span></div>); }) : <p className="mutc">{t('noClasses')}</p>}
         </div>
-        <div className="row"><button className="b2" {...soon}>{t('copyReminder')}</button><button className="b2" onClick={() => setSheet(true)}>{c.has_login ? t('sendReset') : t('recoverSetup')}</button></div>
-        <div className="row"><button className="b2" {...soon}>{t('newPackage')}</button><button className="b2" {...soon}>{t('history')}</button></div>
+        <div className="row"><button className="b2" onClick={() => setSheet('rem')}>{t('copyReminder')}</button><button className="b2" onClick={() => setSheet('link')}>{c.has_login ? t('sendReset') : t('recoverSetup')}</button></div>
+        <div className="row"><button className="b2" onClick={() => setSheet('pkg')}>{t('newPackage')}</button><button className="b2" {...soon}>{t('history')}</button></div>
       </div>
-      {sheet && <LinkSheet client={c} onClose={() => setSheet(false)} />}
+      {sheet === 'link' && <LinkSheet client={c} onClose={() => setSheet(null)} />}
+      {sheet === 'pay' && <PaymentSheet client={c} onClose={() => setSheet(null)} onSaved={saved} />}
+      {sheet === 'pkg' && settings && <PackageSheet client={c} settings={settings} onClose={() => setSheet(null)} onSaved={saved} />}
+      {sheet === 'rem' && <ReminderSheet client={c} onClose={() => setSheet(null)} />}
     </>
   );
 }

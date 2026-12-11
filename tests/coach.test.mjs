@@ -125,3 +125,44 @@ test('settings: gyms, package types, currency', async () => {
   assert.deepEqual([s.default_currency, s.auto_confirm_hours, s.gyms.some((x) => x.name === 'Gold Gym 2')], ['USD', 24, true]);
   assert.equal((await call('POST', '/api/coach/settings', { default_currency: 'EUR' }, coach)).status, 400);
 });
+
+test('log payment: updates paid/owed, refuses more than owed, a future date, no package, trainees', async () => {
+  const list = await get('/api/coach/clients');
+  const bara = list.find((c) => c.name.startsWith('Bara')).id;
+  const today = new Date().toISOString().slice(0, 10);
+  assert.equal((await call('POST', `/api/coach/clients/${bara}/payments`, { amount_minor: 10000, paid_on: today }, trainee)).status, 403);
+  const tooMuch = await call('POST', `/api/coach/clients/${bara}/payments`, { amount_minor: 30001, paid_on: today }, coach);
+  assert.equal(tooMuch.status, 400); assert.equal((await tooMuch.json()).error, 'payment_exceeds_owed');
+  assert.equal((await (await call('POST', `/api/coach/clients/${bara}/payments`, { amount_minor: 0, paid_on: today }, coach)).json()).error, 'amount_invalid');
+  assert.equal((await (await call('POST', `/api/coach/clients/${bara}/payments`, { amount_minor: 100, paid_on: '2099-01-01' }, coach)).json()).error, 'dates_invalid');
+  const ok = await call('POST', `/api/coach/clients/${bara}/payments`, { amount_minor: 10000, paid_on: today, note: 'cash' }, coach);
+  assert.equal(ok.status, 201);
+  const d = await get(`/api/coach/clients/${bara}`);
+  assert.deepEqual([d.paid_minor, d.owed_minor, d.payments.length], [100000, 20000, 3]);
+  const done = await call('POST', `/api/coach/clients/${bara}/payments`, { amount_minor: 20000, paid_on: today }, coach);
+  assert.equal(done.status, 201);
+  assert.equal((await get(`/api/coach/clients/${bara}`)).owed_minor, 0);
+  assert.equal((await (await call('POST', `/api/coach/clients/${bara}/payments`, { amount_minor: 100, paid_on: today }, coach)).json()).error, 'payment_exceeds_owed');
+  const h = await sql`SELECT kind, undo FROM history WHERE client_id = ${bara} AND kind = 'payment_logged'`;
+  assert.equal(h.length, 2); assert.equal(h[0].undo.type, 'void_payment');
+});
+
+test('new package starts later, keeps the current one shown until it begins, first payment checked', async () => {
+  const list = await get('/api/coach/clients');
+  const tariq = list.find((c) => c.name === 'طارق عواودة');
+  const type = (await get('/api/coach/settings')).package_types[0];
+  const future = new Date(Date.now() + 24 * 86400000).toISOString().slice(0, 10);
+  const bad = await call('POST', `/api/coach/clients/${tariq.id}/packages`, { package_type_id: type.id, price_minor: 120000, first_payment_minor: 130000, starts_on: future }, coach);
+  assert.equal((await bad.json()).error, 'payment_exceeds_price');
+  assert.equal((await call('POST', `/api/coach/clients/${tariq.id}/packages`, { package_type_id: type.id, price_minor: 120000, first_payment_minor: 0, starts_on: future }, trainee)).status, 403);
+  const ok = await call('POST', `/api/coach/clients/${tariq.id}/packages`, { package_type_id: type.id, price_minor: 120000, first_payment_minor: 50000, starts_on: future }, coach);
+  assert.equal(ok.status, 201);
+  const d = await get(`/api/coach/clients/${tariq.id}`);
+  assert.equal(d.classes_left, 10, 'the running package is still the one shown');
+  // a package that starts today becomes the shown one
+  const today = new Date().toISOString().slice(0, 10);
+  const abi = list.find((c) => c.name === 'أبي شرار');
+  await call('POST', `/api/coach/clients/${abi.id}/packages`, { package_type_id: type.id, price_minor: 120000, first_payment_minor: 120000, starts_on: today }, coach);
+  const a = await get(`/api/coach/clients/${abi.id}`);
+  assert.deepEqual([a.classes_left, a.owed_minor], [12, 0]);
+});

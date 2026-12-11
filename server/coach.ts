@@ -25,7 +25,7 @@ const CLIENT_FROM = `
   FROM clients c
   LEFT JOIN gyms g ON g.id = c.gym_id
   LEFT JOIN users u ON u.id = c.user_id
-  LEFT JOIN LATERAL (SELECT * FROM packages WHERE client_id = c.id ORDER BY created_at DESC LIMIT 1) p ON true
+  LEFT JOIN LATERAL (SELECT * FROM packages WHERE client_id = c.id ORDER BY (starts_on > (now() AT TIME ZONE $1)::date), starts_on DESC, created_at DESC LIMIT 1) p ON true
   LEFT JOIN package_types pt ON pt.id = p.type_id
   LEFT JOIN LATERAL (SELECT * FROM memberships WHERE client_id = c.id ORDER BY created_at DESC LIMIT 1) m ON true`;
 
@@ -98,6 +98,43 @@ async function addClient(b: any) {
     await sql`DELETE FROM clients WHERE id = ${id}`; // do not leave a half-created client behind
     throw e;
   }
+}
+
+const TODAY = `(now() AT TIME ZONE '${APP_TZ}')::date`;
+
+async function logPayment(id: string, b: any) {
+  const cur = (await raw(`SELECT ${CLIENT_SELECT} ${CLIENT_FROM} WHERE c.id = $2`, [APP_TZ, id]))[0];
+  if (!cur) return bad('not_found', 404);
+  if (!cur.package_id) return bad('no_package');
+  if (!intIn(b.amount_minor, 1, 100_000_000)) return bad('amount_invalid');
+  if (!validDate(b.paid_on)) return bad('dates_invalid');
+  if ((await raw(`SELECT $1::date > ${TODAY} AS future`, [b.paid_on]))[0]?.future) return bad('dates_invalid');
+  const owed = Math.max(0, cur.price_minor - cur.paid_minor);
+  if (b.amount_minor > owed) return bad('payment_exceeds_owed');
+  const note = b.note ? text(b.note, 200) : null;
+  if (b.note && !note) return bad('note_invalid');
+  const pay = await sql`INSERT INTO payments (client_id, package_id, amount_minor, paid_on, note) VALUES (${id}, ${cur.package_id}, ${b.amount_minor}, ${b.paid_on}::date, ${note}) RETURNING id`;
+  await sql`INSERT INTO history (client_id, actor, kind, summary, details, undo) VALUES (${id}, 'coach', 'payment_logged', 'Payment logged',
+    ${JSON.stringify({ amount_minor: b.amount_minor, paid_on: b.paid_on, note })}::jsonb, ${JSON.stringify({ type: 'void_payment', payment_id: pay[0].id })}::jsonb)`;
+  return json({ id: pay[0].id }, 201);
+}
+
+async function newPackage(id: string, b: any) {
+  const cur = (await raw(`SELECT ${CLIENT_SELECT} ${CLIENT_FROM} WHERE c.id = $2`, [APP_TZ, id]))[0];
+  if (!cur) return bad('not_found', 404);
+  if (!UUID.test(b.package_type_id ?? '')) return bad('choice_required');
+  if (!intIn(b.price_minor, 0, 100_000_000) || !intIn(b.first_payment_minor, 0, 100_000_000)) return bad('amount_invalid');
+  if (b.first_payment_minor > b.price_minor) return bad('payment_exceeds_price');
+  if (!validDate(b.starts_on)) return bad('dates_invalid');
+  const type = (await sql`SELECT id, name, classes, valid_days FROM package_types WHERE id = ${b.package_type_id} AND active`)[0];
+  if (!type) return bad('choice_invalid');
+  const pkg = await sql`INSERT INTO packages (client_id, type_id, classes_total, price_minor, starts_on, valid_until)
+    VALUES (${id}, ${type.id}, ${type.classes}, ${b.price_minor}, ${b.starts_on}::date, ${b.starts_on}::date + ${type.valid_days}::int) RETURNING id`;
+  if (b.first_payment_minor > 0)
+    await sql`INSERT INTO payments (client_id, package_id, amount_minor, paid_on) VALUES (${id}, ${pkg[0].id}, ${b.first_payment_minor}, (now() AT TIME ZONE ${APP_TZ})::date)`;
+  await sql`INSERT INTO history (client_id, actor, kind, summary, details, undo) VALUES (${id}, 'coach', 'package_started', 'New package',
+    ${JSON.stringify({ package: type.name, price_minor: b.price_minor, first_payment_minor: b.first_payment_minor, starts_on: b.starts_on })}::jsonb, ${JSON.stringify({ type: 'remove_package', package_id: pkg[0].id })}::jsonb)`;
+  return json({ id: pkg[0].id }, 201);
 }
 
 async function editClient(id: string, b: any) {
@@ -176,10 +213,12 @@ export async function coachRoutes(req: Request, path: string, body: any): Promis
   if ((x = path.match(/^\/api\/coach\/package-types\/([0-9a-f-]{36})$/i)) && m === 'POST') return savePackageType(x[1], body);
 
   if (path === '/api/coach/clients') return m === 'GET' ? listClients(url) : m === 'POST' ? addClient(body) : null;
-  if ((x = path.match(/^\/api\/coach\/clients\/([0-9a-f-]{36})(?:\/(archive|restore|link))?$/i))) {
+  if ((x = path.match(/^\/api\/coach\/clients\/([0-9a-f-]{36})(?:\/(archive|restore|link|payments|packages))?$/i))) {
     const id = x[1], action = x[2];
     if (!action) return m === 'GET' ? getClient(id) : m === 'POST' ? editClient(id, body) : null;
     if (m !== 'POST') return null;
+    if (action === 'payments') return logPayment(id, body);
+    if (action === 'packages') return newPackage(id, body);
     if (action === 'archive') return setArchived(id, true);
     if (action === 'restore') return setArchived(id, false);
     if (action === 'link') {
