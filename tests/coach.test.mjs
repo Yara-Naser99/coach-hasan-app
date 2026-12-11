@@ -208,14 +208,18 @@ test('classes: book, schedule, move, status', async () => {
   // status
   assert.equal((await call('POST', `/api/coach/classes/${k.id}/status`, { status: 'bogus' }, coach)).status, 400);
   const before = (await get(`/api/coach/clients/${bara.id}`)).classes_left;
-  assert.equal((await call('POST', `/api/coach/classes/${k.id}/status`, { status: 'completed' }, coach)).status, 200);
-  assert.equal((await get(`/api/coach/clients/${bara.id}`)).classes_left, before - 1);
-  assert.equal((await call('POST', `/api/coach/classes/${k.id}/status`, { status: 'cancelled' }, coach)).status, 400, 'a closed class cannot change');
+  const done = (id) => call('POST', `/api/coach/classes/${id}/status`, { status: 'completed' }, coach);
+  const early = await done(k.id);
+  assert.equal(early.status, 400); assert.equal((await early.json()).error, 'class_not_started', 'a future class cannot be completed');
+  assert.equal((await call('POST', `/api/coach/classes/${k.id}/status`, { status: 'cancelled' }, coach)).status, 200, 'a future class can be cancelled');
+  assert.equal((await get(`/api/coach/clients/${bara.id}`)).classes_left, before);
+  assert.equal((await done(k.id)).status, 400, 'a closed class cannot change');
   assert.equal((await call('POST', `/api/coach/classes/${k.id}/move`, { date: '2099-01-07', time: '10:00' }, coach)).status, 400);
   // a past scheduled class reads as pending
   const past = await (await book(bara.id, '2020-01-01', '09:00')).json();
   assert.equal((await get('/api/coach/schedule?from=2020-01-01&to=2020-01-01'))[0].status, 'pending');
-  assert.equal((await call('POST', `/api/coach/classes/${past.id}/status`, { status: 'completed' }, coach)).status, 200);
+  assert.equal((await done(past.id)).status, 200);
+  assert.equal((await get(`/api/coach/clients/${bara.id}`)).classes_left, before - 1);
   // a cancelled class is not deducted and frees its slot
   const c0 = await get(`/api/coach/clients/${bara.id}`);
   const cx = await (await book(bara.id, '2099-01-20', '10:00')).json();
@@ -260,14 +264,14 @@ test('gym membership: renew monthly, entries by class completion, entries marked
   assert.equal((await renew(yusuf.id, { kind: 'entries', entries_total: 12, entry_rule: 'class_completed' })).status, 200);
   let y = await get(`/api/coach/clients/${yusuf.id}`);
   assert.deepEqual([y.membership_kind, y.entries_total, y.entries_used, y.membership_ends], ['entries', 12, 0, null]);
-  const k = await (await call('POST', '/api/coach/classes', { client_id: yusuf.id, date: '2099-04-01', time: '09:00' }, coach)).json();
+  const k = await (await call('POST', '/api/coach/classes', { client_id: yusuf.id, date: '2020-04-01', time: '09:00' }, coach)).json();
   await call('POST', `/api/coach/classes/${k.id}/status`, { status: 'completed' }, coach);
   y = await get(`/api/coach/clients/${yusuf.id}`); assert.equal(y.entries_used, 1);
   assert.equal((await call('POST', `/api/coach/clients/${yusuf.id}/entry`, null, coach)).status, 200, 'marking works under any rule');
   // entries marked by the coach do not move with classes
   const abi = find('أبي');
   await renew(abi.id, { kind: 'entries', entries_total: 2, entry_rule: 'coach_marks' });
-  const k2 = await (await call('POST', '/api/coach/classes', { client_id: abi.id, date: '2099-04-02', time: '09:00' }, coach)).json();
+  const k2 = await (await call('POST', '/api/coach/classes', { client_id: abi.id, date: '2020-04-02', time: '09:00' }, coach)).json();
   await call('POST', `/api/coach/classes/${k2.id}/status`, { status: 'completed' }, coach);
   assert.equal((await get(`/api/coach/clients/${abi.id}`)).entries_used, 0);
   for (const want of [200, 200, 400]) assert.equal((await call('POST', `/api/coach/clients/${abi.id}/entry`, null, coach)).status, want);

@@ -107,7 +107,7 @@ function ClassSheet({ k, onClose, onMove, onSaved }: { k: Cls; onClose: () => vo
       <div><span className={'tag ' + cls}>{t(key)}</span></div>
       {err && <div className="err" role="alert">{err}</div>}
       {open ? <>
-        <div className="row"><button className="b2 pri" disabled={busy} onClick={() => set('completed')}>{t('markCompleted')}</button></div>
+        <div className="row"><button className="b2 pri" disabled={busy || k.status === 'scheduled'} onClick={() => set('completed')}>{t('markCompleted')}</button></div>
         <div className="row"><button className="b2" disabled={busy} onClick={onMove}>{t('moveClass')}</button><button className="b2 danger" disabled={busy} onClick={() => set('cancelled')}>{t('cancelClass')}</button></div>
       </> : <Link className="b2" to={`/coach/clients/${k.client_id}`}>{t('openClient')}</Link>}
     </Sheet>

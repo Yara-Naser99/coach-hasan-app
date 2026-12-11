@@ -252,9 +252,10 @@ async function moveClass(id: string, b: any) {
 
 async function setClassStatus(id: string, b: any) {
   if (!['completed', 'cancelled'].includes(b.status)) return bad('status_invalid');
-  const k = (await sql`SELECT id, client_id, status FROM classes WHERE id = ${id}`)[0];
+  const k = (await sql`SELECT id, client_id, status, starts_at > now() AS future FROM classes WHERE id = ${id}`)[0];
   if (!k) return bad('not_found', 404);
   if (!['scheduled', 'pending'].includes(k.status)) return bad('class_closed');
+  if (b.status === 'completed' && k.future) return bad('class_not_started');
   await sql`UPDATE classes SET status = ${b.status}, confirmed_by = 'coach', confirmed_at = now() WHERE id = ${id}`;
   if (b.status === 'completed') {
     const mm = (await sql`SELECT id, kind, entry_rule, entries_used, entries_total FROM memberships WHERE client_id = ${k.client_id} ORDER BY created_at DESC LIMIT 1`)[0];
