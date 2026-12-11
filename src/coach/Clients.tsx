@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { daysText, money } from '../lib/format';
-import { GymDot, Header, type Client } from './common';
+import { Header, type Client } from './common';
 import { InviteSheet } from './Sheets';
 import { useLocation, useNavigate } from 'react-router-dom';
 
@@ -28,7 +28,7 @@ export default function Clients() {
           <Link key={c.id} to={`/coach/clients/${c.id}`} className="card2" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <b>{c.name}</b>
-              <p className="mutc gymline"><GymDot name={c.gym_name} />{c.gym_name}{c.classes_left !== null && ` · ${c.classes_left} ${t('leftOf')} ${c.classes_total} ${t('left')}`}</p>
+              <p className="mutc gymline">{c.gym_name}{c.classes_left !== null && ` · ${c.classes_left} ${t('leftOf')} ${c.classes_total} ${t('left')}`}</p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
               {c.owed_minor > 0 ? <span className="tag warn">{money(c.owed_minor, c.currency)} {t('owed')}</span> : <span className="tag ok">{t('paid')}</span>}

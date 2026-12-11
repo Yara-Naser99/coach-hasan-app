@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { classWhen, daysText, dmy, money } from '../lib/format';
-import { GymDot, Header, type Client } from './common';
+import { Header, type Client } from './common';
 import { LinkSheet } from './Sheets';
 
 const ST: Record<string, [string, string]> = { scheduled: ['stScheduled', ''], pending: ['stPending', 'warn'], completed: ['stCompleted', 'ok'], cancelled: ['stCancelled', ''], no_show: ['stNoShow', 'warn'] };
@@ -22,7 +22,7 @@ export default function ClientPage() {
       <Header left={<Link to="/coach/clients" className="back">{t('back')}</Link>} />
       <div className="cmain">
         <div className="row" style={{ justifyContent: 'flex-start', gap: 14 }}>
-          <div style={{ flex: 1 }}><h1 style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em' }}>{c.name}</h1><p className="mutc gymline"><GymDot name={c.gym_name} />{c.gym_name}</p></div>
+          <div style={{ flex: 1 }}><h1 style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em' }}>{c.name}</h1><p className="mutc gymline">{c.gym_name}</p></div>
           <Link to={`/coach/clients/${c.id}/edit`} className="b2 pri" aria-label={t('edit')} title={t('edit')} style={{ flex: 'none', width: 40, height: 40, minHeight: 40, padding: 0, borderRadius: 999 }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
           </Link>
