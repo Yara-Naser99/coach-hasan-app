@@ -112,7 +112,7 @@ const dict = {
     logOut: 'تسجيل الخروج', linkHint: '[رابط لمرة واحدة، صالح 24 ساعة]',
     navSchedule: 'الجدول', navClients: 'المتدربون', navStats: 'الإحصائيات', navSettings: 'الإعدادات',
     clients: 'المتدربون', searchClients: 'ابحث بالاسم أو الهاتف', addClient: '+ إضافة متدرب', noClients: 'لا يوجد متدربون بعد. أضف أول متدرب.', noMatch: 'لا يوجد متدربون مطابقون للبحث.',
-    allGyms: 'كل النوادي', leftOf: 'من', left: 'متبقية', gymLeft: 'متبقي {d} في النادي', gymExpired: 'اشتراك النادي منتهٍ', listClasses: '{l} من {t} حصة متبقية', owed: 'مستحقة', paid: 'مدفوع', expired: 'منتهية',
+    allGyms: 'كل النوادي', leftOf: 'من', left: 'متبقية', gymLeft: 'متبقي {d} في النادي', gymExpired: 'الاشتراك منتهٍ', listClasses: '{l} من {t} حصة متبقية', owed: 'مستحقة', paid: 'مدفوع', expired: 'منتهية',
     cancel: '> إلغاء', back: '> المتدربون',
     addClientTitle: 'إضافة متدرب', editClientTitle: 'تعديل المتدرب',
     name: 'الاسم', phone: 'الهاتف', phonePh: '59X XXX XXX', clientLang: 'لغة المتدرب', gym: 'النادي', packageType: 'نوع الباقة', currency: 'العملة',
