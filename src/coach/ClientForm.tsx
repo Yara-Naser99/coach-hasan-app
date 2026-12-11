@@ -6,7 +6,7 @@ import { addDaysIso, addMonthIso, buildPhone, dmy, firstName, fromMinor, parseDm
 import { Header, Sheet, type Client, type Settings } from './common';
 import { ALL_COUNTRIES, DEFAULT_ISO } from '../lib/countries';
 
-const Segs = ({ value, onChange, options, disabled }: { value: string; onChange: (v: any) => void; options: [string, string][]; disabled?: boolean }) => (
+export const Segs = ({ value, onChange, options, disabled }: { value: string; onChange: (v: any) => void; options: [string, string][]; disabled?: boolean }) => (
   <div className="segs" style={disabled ? { opacity: 0.55 } : undefined}>{options.map(([v, l]) => <button type="button" key={v} disabled={disabled} className={'seg' + (v === value ? ' on' : '')} onClick={() => onChange(v)}>{l}</button>)}</div>
 );
 

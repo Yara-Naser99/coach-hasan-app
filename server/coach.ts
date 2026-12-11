@@ -21,7 +21,7 @@ const CLIENT_SELECT = `
   (SELECT count(*) FROM classes cl WHERE cl.package_id = p.id AND cl.status = 'completed')::int AS classes_used,
   (SELECT count(*) FROM classes cl WHERE cl.package_id = p.id AND cl.status <> 'cancelled')::int AS classes_booked,
   m.id AS membership_id, m.kind AS membership_kind, m.starts_on::text AS membership_starts, m.ends_on::text AS membership_ends,
-  m.entries_total, m.entries_used,
+  m.entries_total, m.entries_used, m.entry_rule, m.last_entry_on::text AS last_entry_on,
   (m.ends_on - (now() AT TIME ZONE $1)::date)::int AS membership_days_left`;
 const CLIENT_FROM = `
   FROM clients c
@@ -256,7 +256,44 @@ async function setClassStatus(id: string, b: any) {
   if (!k) return bad('not_found', 404);
   if (!['scheduled', 'pending'].includes(k.status)) return bad('class_closed');
   await sql`UPDATE classes SET status = ${b.status}, confirmed_by = 'coach', confirmed_at = now() WHERE id = ${id}`;
+  if (b.status === 'completed') {
+    const mm = (await sql`SELECT id, kind, entry_rule, entries_used, entries_total FROM memberships WHERE client_id = ${k.client_id} ORDER BY created_at DESC LIMIT 1`)[0];
+    if (mm?.kind === 'entries' && mm.entry_rule === 'class_completed' && mm.entries_used < mm.entries_total) await raw(`UPDATE memberships SET entries_used = entries_used + 1, last_entry_on = ${TODAY} WHERE id = $1`, [mm.id]);
+  }
   await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${k.client_id}, 'coach', 'class_status', ${'Class ' + b.status}, ${JSON.stringify({ class_id: id, status: b.status })}::jsonb)`;
+  return json({ ok: true });
+}
+
+// ---- Gym membership: renew, mark an entry used ----
+async function renewMembership(id: string, b: any) {
+  const c = (await raw(`SELECT ${CLIENT_SELECT} ${CLIENT_FROM} WHERE c.id = $2`, [APP_TZ, id]))[0];
+  if (!c || c.archived) return bad('not_found', 404);
+  const today = (await raw(`SELECT ${TODAY}::text AS d`, []))[0].d as string;
+  if (b.kind === 'monthly') {
+    if (!validDate(b.ends_on)) return bad('dates_invalid');
+    // A membership that is still running continues from its end date; an ended one starts today.
+    const start = c.membership_kind === 'monthly' && c.membership_ends && c.membership_ends > today ? c.membership_ends : today;
+    if (b.ends_on <= start) return bad('dates_invalid');
+    await sql`INSERT INTO memberships (client_id, gym_id, kind, starts_on, ends_on) VALUES (${id}, ${c.gym_id}, 'monthly', ${start}::date, ${b.ends_on}::date)`;
+    await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${id}, 'coach', 'membership_renewed', 'Gym membership renewed', ${JSON.stringify({ kind: 'monthly', starts_on: start, ends_on: b.ends_on })}::jsonb)`;
+    return json({ ok: true });
+  }
+  if (b.kind === 'entries') {
+    if (!intIn(b.entries_total, 1, 500)) return bad('entries_invalid');
+    if (!['class_completed', 'coach_marks'].includes(b.entry_rule)) return bad('entries_invalid');
+    await sql`INSERT INTO memberships (client_id, gym_id, kind, starts_on, entries_total, entries_used, entry_rule) VALUES (${id}, ${c.gym_id}, 'entries', ${today}::date, ${b.entries_total}, 0, ${b.entry_rule})`;
+    await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${id}, 'coach', 'membership_renewed', 'Gym membership renewed', ${JSON.stringify({ kind: 'entries', entries_total: b.entries_total, entry_rule: b.entry_rule })}::jsonb)`;
+    return json({ ok: true });
+  }
+  return bad('kind_invalid');
+}
+
+async function markEntry(id: string) {
+  const m = (await sql`SELECT id, entries_total, entries_used FROM memberships WHERE client_id = ${id} AND kind = 'entries' ORDER BY created_at DESC LIMIT 1`)[0];
+  if (!m) return bad('not_found', 404);
+  if (m.entries_used >= m.entries_total) return bad('no_entries_left');
+  await raw(`UPDATE memberships SET entries_used = entries_used + 1, last_entry_on = ${TODAY} WHERE id = $1`, [m.id]);
+  await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${id}, 'coach', 'entry_used', 'Gym entry used', ${JSON.stringify({ used: m.entries_used + 1, total: m.entries_total })}::jsonb)`;
   return json({ ok: true });
 }
 
@@ -278,12 +315,14 @@ export async function coachRoutes(req: Request, path: string, body: any): Promis
   if ((x = path.match(/^\/api\/coach\/classes\/([0-9a-f-]{36})\/(move|status)$/i)) && m === 'POST') return x[2] === 'move' ? moveClass(x[1], body) : setClassStatus(x[1], body);
 
   if (path === '/api/coach/clients') return m === 'GET' ? listClients(url) : m === 'POST' ? addClient(body) : null;
-  if ((x = path.match(/^\/api\/coach\/clients\/([0-9a-f-]{36})(?:\/(archive|restore|link|payments|packages))?$/i))) {
+  if ((x = path.match(/^\/api\/coach\/clients\/([0-9a-f-]{36})(?:\/(archive|restore|link|payments|packages|membership|entry))?$/i))) {
     const id = x[1], action = x[2];
     if (!action) return m === 'GET' ? getClient(id) : m === 'POST' ? editClient(id, body) : null;
     if (m !== 'POST') return null;
     if (action === 'payments') return logPayment(id, body);
     if (action === 'packages') return newPackage(id, body);
+    if (action === 'membership') return renewMembership(id, body);
+    if (action === 'entry') return markEntry(id);
     if (action === 'archive') return setArchived(id, true);
     if (action === 'restore') return setArchived(id, false);
     if (action === 'link') {

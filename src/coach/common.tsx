@@ -77,6 +77,7 @@ export type Client = {
   has_login: boolean; username: string | null; package_id: string | null; classes_total: number; classes_left: number | null; price_minor: number;
   paid_minor: number; owed_minor: number; has_payments?: boolean; package_name: string | null; membership_kind: string | null;
   membership_starts: string | null; membership_ends: string | null; membership_days_left: number | null;
+  entries_total: number | null; entries_used: number | null; entry_rule: 'class_completed' | 'coach_marks' | null; last_entry_on: string | null;
   payments?: { id: string; amount_minor: number; paid_on: string }[]; classes?: { id: string; starts_at: string; status: string }[];
 };
 export type Settings = {

@@ -14,7 +14,7 @@ const cookieOf = (r) => (r.headers.get('set-cookie') ?? '').split(';')[0];
 const get = async (path, cookie = coach) => (await call('GET', path, null, cookie)).json();
 
 before(async () => {
-  for (const f of ['0001_init.sql', '0002_settings.sql', '0003_no_package_expiry.sql']) await db.exec(readFileSync(new URL('../netlify/database/migrations/' + f, import.meta.url), 'utf8'));
+  for (const f of ['0001_init.sql', '0002_settings.sql', '0003_no_package_expiry.sql', '0004_last_entry.sql']) await db.exec(readFileSync(new URL('../netlify/database/migrations/' + f, import.meta.url), 'utf8'));
   setSql(async (s, ...v) => (await db.sql(s, ...v)).rows);
   await seedDemo(sql);
   coach = cookieOf(await call('POST', '/api/auth/login', { ...DEMO_COACH, as: 'coach' }));
@@ -237,4 +237,41 @@ test('classes: booking is blocked when every class is used or booked', async () 
   assert.equal(last, 400);
   assert.equal((await (await book(n)).json()).error, 'no_classes_left');
   assert.equal((await get(`/api/coach/clients/${tariq.id}`)).bookable, 0);
+});
+
+test('gym membership: renew monthly, entries by class completion, entries marked by the coach', async () => {
+  const list = await get('/api/coach/clients');
+  const find = (n) => list.find((c) => c.name.startsWith(n));
+  const renew = (id, body) => call('POST', `/api/coach/clients/${id}/membership`, body, coach);
+  // a running membership continues from its end date
+  const bara = find('Bara'); const oldEnd = (await get(`/api/coach/clients/${bara.id}`)).membership_ends;
+  assert.equal((await renew(bara.id, { kind: 'monthly', ends_on: oldEnd })).status, 400, 'new end must be after the start');
+  assert.equal((await renew(bara.id, { kind: 'monthly', ends_on: '2027-02-20' })).status, 200);
+  const b = await get(`/api/coach/clients/${bara.id}`);
+  assert.deepEqual([b.membership_starts, b.membership_ends, b.membership_kind], [oldEnd, '2027-02-20', 'monthly']);
+  // an expired one starts today
+  const hamza = find('Hamza'); assert.ok((await get(`/api/coach/clients/${hamza.id}`)).membership_days_left < 0);
+  assert.equal((await renew(hamza.id, { kind: 'monthly', ends_on: '2099-01-01' })).status, 200);
+  const h = await get(`/api/coach/clients/${hamza.id}`);
+  assert.ok(h.membership_days_left > 0 && h.membership_starts <= h.membership_ends);
+  // entries counted when a class is completed
+  const yusuf = find('Yusuf');
+  assert.equal((await renew(yusuf.id, { kind: 'entries', entries_total: 0, entry_rule: 'class_completed' })).status, 400);
+  assert.equal((await renew(yusuf.id, { kind: 'entries', entries_total: 12, entry_rule: 'class_completed' })).status, 200);
+  let y = await get(`/api/coach/clients/${yusuf.id}`);
+  assert.deepEqual([y.membership_kind, y.entries_total, y.entries_used, y.membership_ends], ['entries', 12, 0, null]);
+  const k = await (await call('POST', '/api/coach/classes', { client_id: yusuf.id, date: '2099-04-01', time: '09:00' }, coach)).json();
+  await call('POST', `/api/coach/classes/${k.id}/status`, { status: 'completed' }, coach);
+  y = await get(`/api/coach/clients/${yusuf.id}`); assert.equal(y.entries_used, 1);
+  assert.equal((await call('POST', `/api/coach/clients/${yusuf.id}/entry`, null, coach)).status, 200, 'marking works under any rule');
+  // entries marked by the coach do not move with classes
+  const abi = find('أبي');
+  await renew(abi.id, { kind: 'entries', entries_total: 2, entry_rule: 'coach_marks' });
+  const k2 = await (await call('POST', '/api/coach/classes', { client_id: abi.id, date: '2099-04-02', time: '09:00' }, coach)).json();
+  await call('POST', `/api/coach/classes/${k2.id}/status`, { status: 'completed' }, coach);
+  assert.equal((await get(`/api/coach/clients/${abi.id}`)).entries_used, 0);
+  for (const want of [200, 200, 400]) assert.equal((await call('POST', `/api/coach/clients/${abi.id}/entry`, null, coach)).status, want);
+  const a = await get(`/api/coach/clients/${abi.id}`); assert.deepEqual([a.entries_used, !!a.last_entry_on], [2, true]);
+  assert.equal((await renew(abi.id, { kind: 'weekly' })).status, 400);
+  assert.equal((await call('POST', `/api/coach/clients/${abi.id}/membership`, { kind: 'monthly', ends_on: '2099-01-01' }, trainee)).status, 403);
 });

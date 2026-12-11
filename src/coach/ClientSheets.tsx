@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../lib/api';
 import { dictFor, useI18n, type Key } from '../lib/i18n';
-import { addDaysIso, classWhen, dmy, firstName, fromMinor, money, parseDmy, SYMBOL, toMinor, todayIso, whatsapp } from '../lib/format';
+import { addDaysIso, addMonthIso, classWhen, dmy, firstName, fromMinor, money, parseDmy, SYMBOL, toMinor, todayIso, whatsapp } from '../lib/format';
+import { Segs } from './ClientForm';
 import { copyText, Sheet, useToast, type Client, type Settings } from './common';
 
 const errText = (t: (k: Key) => string, code: string) => t(('err_' + code) as Key) || t('generic');
@@ -94,5 +95,38 @@ export function ReminderSheet({ client, onClose }: { client: Client; onClose: ()
         {text ? <a className="b2 pri" href={whatsapp(client.phone, text)} target="_blank" rel="noreferrer">{t('openWa')}</a> : <button className="b2 pri" disabled>{t('openWa')}</button>}
       </div>
     </Sheet>
+  );
+}
+
+export function RenewSheet({ client, onClose, onSaved }: { client: Client; onClose: () => void; onSaved: () => void }) {
+  const { t } = useI18n(); const toast = useToast();
+  const today = todayIso();
+  const start = client.membership_kind === 'monthly' && client.membership_ends && client.membership_ends > today ? client.membership_ends : today;
+  const [kind, setKind] = useState<'monthly' | 'entries'>((client.membership_kind as any) === 'entries' ? 'entries' : 'monthly');
+  const [ends, setEnds] = useState(addMonthIso(start)); const [n, setN] = useState('12'); const [rule, setRule] = useState<'class_completed' | 'coach_marks'>(client.entry_rule ?? 'class_completed');
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  async function save(e: FormEvent) {
+    e.preventDefault(); setErr('');
+    const body = kind === 'monthly' ? { kind, ends_on: ends } : { kind, entries_total: Number(n), entry_rule: rule };
+    if (kind === 'entries' && !(Number.isInteger(Number(n)) && Number(n) > 0)) return setErr(t('err_entries_invalid'));
+    setBusy(true); const r = await api(`/api/coach/clients/${client.id}/membership`, body); setBusy(false);
+    if (r.ok) { toast(t('membershipRenewed')); onSaved(); } else setErr(errText(t, r.data.error));
+  }
+  return (
+    <Sheet onClose={onClose}><form onSubmit={save} style={{ display: 'contents' }}>
+      <div className="row"><h2 className="stitle">{t('renewTitle')}</h2><button type="button" className="scancel" onClick={onClose}>{t('cancel')}</button></div>
+      <div className="fld2"><label>{t('typeL')}</label><Segs value={kind} onChange={setKind} options={[['monthly', t('monthly')], ['entries', t('entriesMembership')]]} /></div>
+      {kind === 'monthly' ? <>
+        <div className="fld2"><label htmlFor="ne">{t('newEnd')}</label><input id="ne" type="date" className="in2" value={ends} onChange={(e) => setEnds(e.target.value)} dir="ltr" required /></div>
+        <p className="mutc">{t('renewFrom', { d: dmy(start, false) })}</p>
+      </> : <>
+        <div className="fld2"><label htmlFor="en">{t('entriesCount')}</label><input id="en" className="in2" inputMode="numeric" value={n} onChange={(e) => setN(e.target.value.replace(/\D/g, ''))} dir="ltr" required /></div>
+        <div className="chips">{[8, 12, 20].map((v) => <button type="button" key={v} className={'chip' + (Number(n) === v ? ' on' : '')} onClick={() => setN(String(v))}>{v}</button>)}</div>
+        <div className="fld2"><label>{t('entryUsedWhen')}</label><Segs value={rule} onChange={setRule} options={[['class_completed', t('ruleClass')], ['coach_marks', t('ruleCoach')]]} /></div>
+        <p className="mutc">{t('entriesNote', { n: Number(n) || 0 })}</p>
+      </>}
+      {err && <div className="err" role="alert">{err}</div>}
+      <button className="b2 pri" disabled={busy}>{t('saveRenewal')}</button>
+    </form></Sheet>
   );
 }

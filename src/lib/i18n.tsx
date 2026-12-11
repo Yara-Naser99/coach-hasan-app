@@ -82,6 +82,9 @@ const dict = {
     noClassesNote: 'No classes left on this package.', gymBeforeClass: 'This date is after the gym membership ends on {m}.',
     classBooked: 'Class booked', classMoved: 'Class moved', classUpdated: 'Class updated', markCompleted: 'Mark completed', moveClass: 'Move class', cancelClass: 'Cancel class', cancelClassConfirm: 'Cancel this class? It will not be deducted from the package.', openClient: 'Open client',
     err_no_classes_left: 'No classes left on this package.', err_slot_taken: 'Another class is already booked at that time.', err_class_closed: 'This class is already closed.', err_status_invalid: 'Pick a valid status.',
+ renewTitle: 'Renew membership', typeL: 'Type', newEnd: 'New end date', renewFrom: 'The new period starts on {d}.', entriesCount: 'Number of entries', entryUsedWhen: 'An entry is used when', ruleClass: 'Class completed', ruleCoach: 'Coach marks it', entriesNote: 'Starts at 0 used. After saving, the card shows "{n} of {n} left".', saveRenewal: 'Save renewal', membershipRenewed: 'Membership renewed',
+    entriesUsedUp: 'Used up', entriesLeftTag: '{n} left', entriesOf: '{l} of {t} left', lastEntry: 'Last entry {d}', markEntry: 'Mark entry used', entryAuto: 'An entry is used automatically when a class is completed.', gymEntriesLeft: '{n} gym entries left',
+    err_entries_invalid: 'Enter a number of entries.', err_no_entries_left: 'No entries left.', err_kind_invalid: 'Pick a membership type.',
     schedulePlaceholder: 'The Schedule is built in a later step.', statsPlaceholder: 'Stats are built in a later step.', stats: 'Stats', schedule: 'Schedule',
   },
   ar: {
@@ -164,6 +167,9 @@ const dict = {
     noClassesNote: 'لا توجد حصص متبقية في هذه الباقة.', gymBeforeClass: 'هذا التاريخ بعد انتهاء اشتراك النادي في {m}.',
     classBooked: 'تم حجز الحصة', classMoved: 'تم نقل الحصة', classUpdated: 'تم تحديث الحصة', markCompleted: 'تمت الحصة', moveClass: 'نقل الحصة', cancelClass: 'إلغاء الحصة', cancelClassConfirm: 'إلغاء هذه الحصة؟ لن تُخصم من الباقة.', openClient: 'فتح المتدرب',
     err_no_classes_left: 'لا توجد حصص متبقية في هذه الباقة.', err_slot_taken: 'توجد حصة أخرى محجوزة في هذا الوقت.', err_class_closed: 'هذه الحصة مغلقة.', err_status_invalid: 'اختر حالة صحيحة.',
+ renewTitle: 'تجديد الاشتراك', typeL: 'النوع', newEnd: 'تاريخ الانتهاء الجديد', renewFrom: 'تبدأ الفترة الجديدة في {d}.', entriesCount: 'عدد الدخلات', entryUsedWhen: 'تُحتسب الدخلة عندما', ruleClass: 'تكتمل الحصة', ruleCoach: 'يسجلها المدرب', entriesNote: 'تبدأ من 0 مستخدمة. بعد الحفظ تظهر البطاقة "{n} من {n} متبقية".', saveRenewal: 'حفظ التجديد', membershipRenewed: 'تم تجديد الاشتراك',
+    entriesUsedUp: 'استُنفدت', entriesLeftTag: 'متبقي {n}', entriesOf: 'متبقي {l} من {t}', lastEntry: 'آخر دخلة {d}', markEntry: 'تسجيل دخلة', entryAuto: 'تُحتسب الدخلة تلقائياً عند اكتمال الحصة.', gymEntriesLeft: 'متبقي {n} دخلات في النادي',
+    err_entries_invalid: 'أدخل عدد الدخلات.', err_no_entries_left: 'لا توجد دخلات متبقية.', err_kind_invalid: 'اختر نوع الاشتراك.',
     schedulePlaceholder: 'الجدول يُبنى في خطوة لاحقة.', statsPlaceholder: 'الإحصائيات تُبنى في خطوة لاحقة.', stats: 'الإحصائيات', schedule: 'الجدول',
   },
 } as const;

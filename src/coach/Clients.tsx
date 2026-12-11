@@ -32,7 +32,8 @@ export default function Clients() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
               {c.owed_minor > 0 ? <span className="tag warn">{money(c.owed_minor, c.currency)} {t('owed')}</span> : <span className="tag ok">{t('paid')}</span>}
-              {c.membership_days_left !== null && (c.membership_days_left < 0 ? <span className="tag bad">{t('gymExpired')}</span> : <span className="mutc">{t('gymLeft', { n: c.membership_days_left, days: c.membership_days_left === 1 ? 'day' : 'days', d: daysText(c.membership_days_left, lang) })}</span>)}
+              {c.membership_kind === 'entries' && (() => { const l = (c.entries_total ?? 0) - (c.entries_used ?? 0); return l <= 0 ? <span className="tag bad">{t('gymExpired')}</span> : <span className="mutc">{t('gymEntriesLeft', { n: l })}</span>; })()}
+              {c.membership_kind !== 'entries' && c.membership_days_left !== null && (c.membership_days_left < 0 ? <span className="tag bad">{t('gymExpired')}</span> : <span className="mutc">{t('gymLeft', { n: c.membership_days_left, days: c.membership_days_left === 1 ? 'day' : 'days', d: daysText(c.membership_days_left, lang) })}</span>)}
             </div>
           </Link>
         ))}

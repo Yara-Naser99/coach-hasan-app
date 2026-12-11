@@ -5,7 +5,7 @@ import { useI18n } from '../lib/i18n';
 import { classWhen, dateOf, daysText, dmy, firstName, money } from '../lib/format';
 import { Header, type Client, type Settings } from './common';
 import { LinkSheet } from './Sheets';
-import { PackageSheet, PaymentSheet, ReminderSheet } from './ClientSheets';
+import { PackageSheet, PaymentSheet, ReminderSheet, RenewSheet } from './ClientSheets';
 
 const ST: Record<string, [string, string]> = { scheduled: ['stScheduled', ''], pending: ['stPending', 'warn'], completed: ['stCompleted', 'ok'], cancelled: ['stCancelled', ''] };
 
@@ -13,7 +13,7 @@ export default function ClientPage() {
   const { id } = useParams(); const nav = useNavigate();
   const { t, lang } = useI18n();
   const [c, setC] = useState<Client | null>(null);
-  const [sheet, setSheet] = useState<null | 'link' | 'pay' | 'pkg' | 'rem'>(null);
+  const [sheet, setSheet] = useState<null | 'link' | 'pay' | 'pkg' | 'rem' | 'renew'>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const load = () => api('/api/coach/clients/' + id).then((r) => (r.ok ? setC(r.data) : nav('/coach/clients')));
   useEffect(() => { load(); api('/api/coach/settings').then((r) => r.ok && setSettings(r.data)); }, [id]);
@@ -39,12 +39,19 @@ export default function ClientPage() {
           {hasPkg ? <><p className="lbl">{t('packageOf', { n: c.classes_total })}</p><p className="big">{t('leftN', { n: c.classes_left ?? 0 })}</p>
 </> : <p className="mutc">{t('noPackage')}</p>}
         </div>
-        {c.membership_kind && <div className="card2">
-          <div className="row"><h2 className="lbl">{t('gymMembership')}</h2>
-            {c.membership_days_left !== null && <span className={'tag ' + (c.membership_days_left < 0 ? 'bad' : c.membership_days_left <= 7 ? 'warn' : 'ok')}>{c.membership_days_left < 0 ? t('expired') : t('daysLeft', { n: lang === 'ar' ? daysText(c.membership_days_left, 'ar') : c.membership_days_left })}</span>}</div>
-          <div className="row"><div><b>{t(c.membership_kind === 'monthly' ? 'monthly' : 'entriesMembership')}</b><p className="mutc">{dmy(c.membership_starts!, false)} {lang === 'ar' ? '←' : '→'} {dmy(c.membership_ends!, false)}</p></div>
-            <button className="b2 pri" style={{ flex: 'none' }} {...soon}>{t('renew')}</button></div>
-        </div>}
+        {c.membership_kind && (() => {
+          const ent = c.membership_kind === 'entries'; const left = ent ? (c.entries_total ?? 0) - (c.entries_used ?? 0) : 0;
+          const tag = ent ? (left <= 0 ? ['bad', t('entriesUsedUp')] : [left <= 3 ? 'warn' : 'ok', t('entriesLeftTag', { n: left })])
+            : c.membership_days_left !== null ? [c.membership_days_left < 0 ? 'bad' : c.membership_days_left <= 7 ? 'warn' : 'ok', c.membership_days_left < 0 ? t('expired') : t('daysLeft', { n: lang === 'ar' ? daysText(c.membership_days_left, 'ar') : c.membership_days_left })] : null;
+          return <div className="card2">
+            <div className="row"><h2 className="lbl">{t('gymMembership')}</h2>{tag && <span className={'tag ' + tag[0]}>{tag[1]}</span>}</div>
+            <div className="row"><div><b>{t(ent ? 'entriesMembership' : 'monthly')}</b>
+              <p className="mutc">{ent ? t('entriesOf', { l: left, t: c.entries_total ?? 0 }) : <>{dmy(c.membership_starts!, false)} {lang === 'ar' ? '←' : '→'} {dmy(c.membership_ends!, false)}</>}</p></div>
+              <button className="b2 pri" style={{ flex: 'none' }} onClick={() => setSheet('renew')}>{t('renew')}</button></div>
+            {ent && c.entry_rule === 'coach_marks' && <div className="row"><span className="mutc">{c.last_entry_on ? t('lastEntry', { d: dmy(c.last_entry_on, false) }) : ''}</span>
+              <button className="b2" style={{ flex: 'none' }} disabled={left <= 0} onClick={async () => { const r = await api(`/api/coach/clients/${c.id}/entry`, {}); if (r.ok) load(); }}>{t('markEntry')}</button></div>}
+            {ent && c.entry_rule === 'class_completed' && <p className="mutc">{t('entryAuto')}</p>}
+          </div>; })()}
         <div className="card2">
           <h2 className="lbl">{t('payments')}</h2>
           {hasPkg && <div className="row" style={{ background: '#F4F6FB', borderRadius: 16, padding: '12px 14px' }}>
@@ -65,6 +72,7 @@ export default function ClientPage() {
       </div>
       {sheet === 'link' && <LinkSheet client={c} onClose={() => setSheet(null)} />}
       {sheet === 'pay' && <PaymentSheet client={c} onClose={() => setSheet(null)} onSaved={saved} />}
+      {sheet === 'renew' && <RenewSheet client={c} onClose={() => setSheet(null)} onSaved={saved} />}
       {sheet === 'pkg' && settings && <PackageSheet client={c} settings={settings} onClose={() => setSheet(null)} onSaved={saved} />}
       {sheet === 'rem' && <ReminderSheet client={c} onClose={() => setSheet(null)} />}
     </>
