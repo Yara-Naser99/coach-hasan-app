@@ -159,6 +159,7 @@ test('new package starts later, keeps the current one shown until it begins, fir
   assert.equal(ok.status, 201);
   const d = await get(`/api/coach/clients/${tariq.id}`);
   assert.equal(d.classes_left, 10, 'the running package is still the one shown');
+  assert.equal(d.next_package.classes_total, 12);
   // a package that starts today becomes the shown one
   const today = new Date().toISOString().slice(0, 10);
   const abi = list.find((c) => c.name === 'أبي شرار');

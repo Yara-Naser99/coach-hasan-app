@@ -37,7 +37,7 @@ export default function ClientPage() {
         </div>
         <div className="card2 glow">
           {hasPkg ? <><p className="lbl">{t('packageOf', { n: c.classes_total })}</p><p className="big">{t('leftN', { n: c.classes_left ?? 0 })}</p>
-            <div><span className="tag">{t('validUntil', { d: dmy(c.valid_until, false) })}</span></div></> : <p className="mutc">{t('noPackage')}</p>}
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><span className="tag">{t('validUntil', { d: dmy(c.valid_until, false) })}</span>{c.next_package && <span className="tag ok">{t('nextPackage', { n: c.next_package.classes_total, d: dmy(c.next_package.starts_on, false) })}</span>}</div></> : <p className="mutc">{t('noPackage')}</p>}
         </div>
         {c.membership_kind && <div className="card2">
           <div className="row"><h2 className="lbl">{t('gymMembership')}</h2>

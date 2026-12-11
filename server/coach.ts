@@ -56,7 +56,8 @@ async function getClient(id: string) {
   if (!rows[0]) return bad('not_found', 404);
   const payments = await sql`SELECT id, amount_minor, paid_on::text AS paid_on FROM payments WHERE client_id = ${id} AND voided_at IS NULL AND package_id = ${rows[0].package_id} ORDER BY paid_on, created_at`;
   const classes = await sql`SELECT id, starts_at, status FROM classes WHERE client_id = ${id} ORDER BY starts_at DESC LIMIT 10`;
-  return json({ ...shape(rows[0]), payments, classes });
+  const next = (await raw(`SELECT p.classes_total, p.starts_on::text AS starts_on, pt.name FROM packages p LEFT JOIN package_types pt ON pt.id = p.type_id WHERE p.client_id = $1 AND p.starts_on > ${TODAY} ORDER BY p.starts_on LIMIT 1`, [id]))[0] ?? null;
+  return json({ ...shape(rows[0]), payments, classes, next_package: next });
 }
 
 async function createInvite(clientId: string, kind: 'setup' | 'reset') {
