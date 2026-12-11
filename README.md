@@ -1,6 +1,6 @@
 # Coach Hasan app
 
-React + TypeScript PWA, Netlify Functions API, Netlify Database (Postgres).
+React + TypeScript PWA, Netlify Functions API, Postgres on Neon (via DATABASE_URL).
 
 ## Run locally
     npm install
@@ -12,11 +12,13 @@ React + TypeScript PWA, Netlify Functions API, Netlify Database (Postgres).
     npm run dev:local   # open http://localhost:5173
 The page updates as soon as you save a file in `src/`. The local test API (sample data, same accounts and links as above) restarts when you edit `server/`. Data resets on every API restart.
 
-## Deploy (Netlify)
-1. Push this folder to a GitHub repo and import it in Netlify (build `npm run build`, publish `dist`).
-2. Netlify Database: `npx netlify database init` once; the migration in `netlify/database/migrations` is applied on deploy.
-3. Create the coach account once: `COACH_USERNAME=... COACH_PASSWORD=... DATABASE_URL=<connection string from the Netlify database dashboard> node scripts/seed-coach.mjs`
-4. In Netlify > Site settings > Environment variables add `VITE_COACH_WHATSAPP` (digits only, with country code) for the "Message coach Hasan on WhatsApp" button on the expired-link screen.
+## Deploy (Netlify + Neon)
+1. Create a free Postgres project at neon.tech and copy its connection string (starts with `postgresql://`).
+2. Push this folder to GitHub and import it in Netlify (build `npm run build`, publish `dist`).
+3. In Netlify > Project configuration > Environment variables add `DATABASE_URL` (the Neon connection string) and `VITE_COACH_WHATSAPP` (digits only, with country code).
+4. Create the tables once, from your computer: `DATABASE_URL='<connection string>' npm run migrate` (run it again after pulling new migrations).
+5. Create the coach account once: `COACH_USERNAME=... COACH_PASSWORD=... DATABASE_URL='<connection string>' npm run seed:coach`
+6. Deploy, then open `/coach/login`.
 
 ## Slices
 1. Auth: login, coach login, setup link, reset link, expired link  <- done

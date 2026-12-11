@@ -14,7 +14,7 @@ const cookieOf = (r) => (r.headers.get('set-cookie') ?? '').split(';')[0];
 const get = async (path, cookie = coach) => (await call('GET', path, null, cookie)).json();
 
 before(async () => {
-  for (const f of ['0001_init.sql', '0002_settings.sql', '0003_no_package_expiry.sql', '0004_last_entry.sql']) await db.exec(readFileSync(new URL('../netlify/database/migrations/' + f, import.meta.url), 'utf8'));
+  for (const f of ['0001_init.sql', '0002_settings.sql', '0003_no_package_expiry.sql', '0004_last_entry.sql']) await db.exec(readFileSync(new URL('../db/migrations/' + f, import.meta.url), 'utf8'));
   setSql(async (s, ...v) => (await db.sql(s, ...v)).rows);
   await seedDemo(sql);
   coach = cookieOf(await call('POST', '/api/auth/login', { ...DEMO_COACH, as: 'coach' }));

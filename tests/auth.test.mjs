@@ -8,7 +8,7 @@ import { hashPassword, sha256 } from '../server/auth.ts';
 
 const db = new PGlite();
 before(async () => {
-  await db.exec(readFileSync(new URL('../netlify/database/migrations/0001_init.sql', import.meta.url), 'utf8'));
+  await db.exec(readFileSync(new URL('../db/migrations/0001_init.sql', import.meta.url), 'utf8'));
   setSql(async (s, ...v) => (await db.sql(s, ...v)).rows);
 });
 const call = (method, path, body, cookie) => handle(new Request('https://x.test' + path, {
