@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useI18n, type Key } from '../lib/i18n';
 import { addDaysIso, dmy, todayIso } from '../lib/format';
-import { Header, Sheet, useToast, type Client, type Settings } from './common';
+import { Header, Sheet, useToast, type Client } from './common';
 
 type Cls = { id: string; client_id: string; client_name: string; gym_id: string | null; gym_name: string | null; day: string; time: string; status: string; session: number; classes_total: number };
 const ST: Record<string, [Key, string]> = { scheduled: ['stScheduled', ''], pending: ['stPending', 'warn'], completed: ['stCompleted', 'ok'], cancelled: ['stCancelled', ''], no_show: ['stNoShow', 'bad'] };
@@ -20,17 +20,14 @@ const dayName = (iso: string, lang: string) => new Intl.DateTimeFormat(lang === 
 export default function Schedule() {
   const { t, lang } = useI18n(); const toast = useToast();
   const [day, setDay] = useState(todayIso());
-  const [gym, setGym] = useState('');
   const [rows, setRows] = useState<Cls[] | null>(null);
-  const [settings, setSettings] = useState<Settings | null>(null);
   const [sheet, setSheet] = useState<null | 'book' | Cls>(null);
   const [move, setMove] = useState<Cls | null>(null);
   const start = weekStart(day);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDaysIso(start, i)), [start]);
   const load = () => api(`/api/coach/schedule?from=${day}&to=${day}`).then((r) => r.ok && setRows(r.data));
   useEffect(() => { load(); }, [day]);
-  useEffect(() => { api('/api/coach/settings').then((r) => r.ok && setSettings(r.data)); }, []);
-  const shown = (rows ?? []).filter((r) => !gym || r.gym_id === gym);
+  const shown = rows ?? [];
   const saved = (msg: Key) => { setSheet(null); setMove(null); toast(t(msg)); load(); };
   const month = new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC', numberingSystem: 'latn' } as any).format(new Date(day + 'T00:00:00Z'));
   return (
@@ -43,10 +40,6 @@ export default function Schedule() {
         <div className="row" style={{ gap: 6 }}>{days.map((d) => (
           <button key={d} className={'day' + (d === day ? ' on' : '')} onClick={() => setDay(d)} aria-pressed={d === day}>
             <span>{dayName(d, lang)}</span><b>{Number(d.slice(8))}</b>{d === todayIso() && <i className="dot" />}</button>))}</div>
-        <div className="chips">
-          <button className={'chip' + (!gym ? ' on' : '')} onClick={() => setGym('')}>{t('allGyms')}</button>
-          {settings?.gyms.filter((g) => g.active).map((g) => <button key={g.id} className={'chip' + (gym === g.id ? ' on' : '')} onClick={() => setGym(g.id)}>{g.name}</button>)}
-        </div>
         {rows && !shown.length && <p className="mutc" style={{ padding: '14px 4px' }}>{t('noClassesDay')}</p>}
         {shown.map((k) => { const [key, cls] = ST[k.status] ?? ST.scheduled; return (
           <div className="slot" key={k.id}><div className="time">{clock(k.time, lang)}</div>
