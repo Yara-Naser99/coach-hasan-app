@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Navigate, NavLink, Outlet } from 'react-router-dom';
+import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useI18n, type Key } from '../lib/i18n';
 import { addMonthIso, daysText, dmy, money, todayIso } from '../lib/format';
@@ -63,7 +63,7 @@ function ConfirmCard({ k, onDone }: { k: any; onDone: () => void }) {
 
 export function Home() {
   const { t, lang } = useI18n(); const { data: d, err, reload } = useLoad<any>('/api/client/home');
-  const [renew, setRenew] = useState(false); const [guide, setGuide] = useState(false);
+  const [renew, setRenew] = useState(false); const [guide, setGuide] = useState(false); const nav = useNavigate();
   if (err) return <><Header title={t('navHome')} /><Failed onRetry={reload} /></>;
   if (!d) return <><Header title={t('navHome')} /><div className="cmain"><Skel /></div></>;
   const m = d.membership, p = d.package;
@@ -86,6 +86,7 @@ export function Home() {
           <div className="row"><span>{t('cPaidAmt')} <b>{money(p.paid_minor, 'ILS')}</b></span><span>{t('cRemaining')} <b>{money(p.owed_minor, 'ILS')}</b></span></div>
           {d.last_payment && <p className="mutc">{t('cLastPay', { a: money(d.last_payment.amount_minor, 'ILS'), d: dmy(d.last_payment.paid_on, false) })}</p>}</div>}
         <div className="card2"><p className="mutc">{t('cInstallHint')}</p><button className="b2" onClick={() => setGuide(true)}>{t('cShowHow')}</button></div>
+        <button className="b2" style={{ flex: 'none' }} onClick={async () => { await api('/api/auth/logout', {}); nav('/login', { replace: true }); }}>{t('logOut')}</button>
       </div>
       {guide && <InstallSheet onClose={() => setGuide(false)} />}
       {renew && m && <RenewSelf start={m.kind === 'monthly' && m.ends && m.ends > todayIso() ? m.ends : todayIso()} onClose={() => setRenew(false)} onSaved={() => { setRenew(false); reload(); }} />}
