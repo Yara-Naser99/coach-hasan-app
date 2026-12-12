@@ -3,13 +3,13 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { Shell } from './Shell';
-import { Splash } from './Splash';
+import { Splash, SPLASH_MS } from './Splash';
 
 // Where "/" sends you: signed in -> your home, otherwise -> login.
 export function Root() {
   const [to, setTo] = useState<string | null>(null);
   // Keep the splash up for a moment so it does not flash.
-  useEffect(() => { const wait = new Promise((r) => setTimeout(r, 700)); Promise.all([api('/api/auth/me'), wait]).then(([r]) => setTo(r.ok ? (r.data.role === 'coach' ? '/coach' : '/home') : '/login')); }, []);
+  useEffect(() => { const wait = new Promise((r) => setTimeout(r, SPLASH_MS)); Promise.all([api('/api/auth/me'), wait]).then(([r]) => setTo(r.ok ? (r.data.role === 'coach' ? '/coach' : '/home') : '/login')); }, []);
   return to ? <Navigate to={to} replace /> : <Splash />;
 }
 
