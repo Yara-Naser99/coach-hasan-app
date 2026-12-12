@@ -3,15 +3,15 @@ import { newToken, sha256 } from './auth.ts';
 import { currentUser } from './session.ts';
 
 export const APP_TZ = 'Asia/Hebron';
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-const bad = (error: string, status = 400) => json({ error }, status);
+export const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+export const bad = (error: string, status = 400) => json({ error }, status);
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f-]{36}$/i;
 const intIn = (v: unknown, min: number, max: number) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 const text = (v: unknown, max: number) => { const s = String(v ?? '').trim(); return s && s.length <= max ? s : null; };
-const validDate = (s: unknown) => typeof s === 'string' && ISO.test(s) && !Number.isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
+export const validDate = (s: unknown) => typeof s === 'string' && ISO.test(s) && !Number.isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
 
-const CLIENT_SELECT = `
+export const CLIENT_SELECT = `
   c.id, c.name, c.phone, c.lang, c.currency, c.gym_id, g.name AS gym_name, g.logo_url,
   (c.archived_at IS NOT NULL) AS archived, to_char(c.archived_at AT TIME ZONE $1, 'YYYY-MM-DD') AS archived_on, (c.user_id IS NOT NULL) AS has_login, u.username,
   p.id AS package_id, p.classes_total, p.price_minor, p.starts_on::text AS package_starts,
@@ -23,7 +23,7 @@ const CLIENT_SELECT = `
   m.id AS membership_id, m.kind AS membership_kind, m.starts_on::text AS membership_starts, m.ends_on::text AS membership_ends,
   m.entries_total, m.entries_used, m.entry_rule, m.last_entry_on::text AS last_entry_on,
   (m.ends_on - (now() AT TIME ZONE $1)::date)::int AS membership_days_left`;
-const CLIENT_FROM = `
+export const CLIENT_FROM = `
   FROM clients c
   LEFT JOIN gyms g ON g.id = c.gym_id
   LEFT JOIN users u ON u.id = c.user_id
@@ -32,14 +32,14 @@ const CLIENT_FROM = `
   LEFT JOIN LATERAL (SELECT * FROM memberships WHERE client_id = c.id ORDER BY created_at DESC LIMIT 1) m ON true`;
 
 // Runs a hand-built query through the tagged-template layer.
-async function raw(query: string, params: unknown[]) {
+export async function raw(query: string, params: unknown[]) {
   const parts = query.split(/\$\d+/);
   const order = [...query.matchAll(/\$(\d+)/g)].map((m) => Number(m[1]) - 1);
   const strings = Object.assign([...parts], { raw: [...parts] }) as unknown as TemplateStringsArray;
   return sql(strings, ...order.map((i) => params[i]));
 }
 
-function shape(r: any) {
+export function shape(r: any) {
   const left = r.package_id ? r.classes_total - r.classes_used : null;
   return { ...r, classes_left: left, bookable: r.package_id ? r.classes_total - r.classes_booked : 0, owed_minor: r.package_id ? Math.max(0, r.price_minor - r.paid_minor) : 0 };
 }
@@ -101,7 +101,7 @@ async function addClient(b: any) {
   }
 }
 
-const TODAY = `(now() AT TIME ZONE '${APP_TZ}')::date`;
+export const TODAY = `(now() AT TIME ZONE '${APP_TZ}')::date`;
 
 async function logPayment(id: string, b: any) {
   const cur = (await raw(`SELECT ${CLIENT_SELECT} ${CLIENT_FROM} WHERE c.id = $2`, [APP_TZ, id]))[0];
@@ -251,23 +251,34 @@ async function moveClass(id: string, b: any) {
   return json({ ok: true, after_membership: !!m?.ends && b.date > m.ends });
 }
 
+export async function finishClass(k: { id: string; client_id: string }, status: 'completed' | 'cancelled', by: 'coach' | 'client' | 'auto') {
+  await sql`UPDATE classes SET status = ${status}, confirmed_by = ${by}, confirmed_at = now() WHERE id = ${k.id}`;
+  if (status === 'completed') {
+    const mm = (await sql`SELECT id, kind, entry_rule, entries_used, entries_total FROM memberships WHERE client_id = ${k.client_id} ORDER BY created_at DESC LIMIT 1`)[0];
+    if (mm?.kind === 'entries' && mm.entry_rule === 'class_completed' && mm.entries_used < mm.entries_total) await raw(`UPDATE memberships SET entries_used = entries_used + 1, last_entry_on = ${TODAY} WHERE id = $1`, [mm.id]);
+  }
+  await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${k.client_id}, ${by}, 'class_status', ${'Class ' + status}, ${JSON.stringify({ class_id: k.id, status })}::jsonb)`;
+}
+
+// A class nobody confirmed within the "auto-confirm" window (Settings) counts as completed.
+export async function autoConfirmDue() {
+  const hrs = Number((await sql`SELECT value FROM settings WHERE key = 'auto_confirm_hours'`)[0]?.value ?? 48);
+  const due = await raw(`SELECT id, client_id FROM classes WHERE status = 'scheduled' AND starts_at < now() - ($1 || ' hours')::interval`, [String(hrs)]);
+  for (const k of due) await finishClass(k, 'completed', 'auto');
+}
+
 async function setClassStatus(id: string, b: any) {
   if (!['completed', 'cancelled'].includes(b.status)) return bad('status_invalid');
   const k = (await sql`SELECT id, client_id, status, starts_at > now() AS future FROM classes WHERE id = ${id}`)[0];
   if (!k) return bad('not_found', 404);
   if (!['scheduled', 'pending'].includes(k.status)) return bad('class_closed');
   if (b.status === 'completed' && k.future) return bad('class_not_started');
-  await sql`UPDATE classes SET status = ${b.status}, confirmed_by = 'coach', confirmed_at = now() WHERE id = ${id}`;
-  if (b.status === 'completed') {
-    const mm = (await sql`SELECT id, kind, entry_rule, entries_used, entries_total FROM memberships WHERE client_id = ${k.client_id} ORDER BY created_at DESC LIMIT 1`)[0];
-    if (mm?.kind === 'entries' && mm.entry_rule === 'class_completed' && mm.entries_used < mm.entries_total) await raw(`UPDATE memberships SET entries_used = entries_used + 1, last_entry_on = ${TODAY} WHERE id = $1`, [mm.id]);
-  }
-  await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${k.client_id}, 'coach', 'class_status', ${'Class ' + b.status}, ${JSON.stringify({ class_id: id, status: b.status })}::jsonb)`;
+  await finishClass(k, b.status, 'coach');
   return json({ ok: true });
 }
 
 // ---- Gym membership: renew, mark an entry used ----
-async function renewMembership(id: string, b: any) {
+export async function renewMembership(id: string, b: any, actor: 'coach' | 'client' = 'coach') {
   const c = (await raw(`SELECT ${CLIENT_SELECT} ${CLIENT_FROM} WHERE c.id = $2`, [APP_TZ, id]))[0];
   if (!c || c.archived) return bad('not_found', 404);
   const today = (await raw(`SELECT ${TODAY}::text AS d`, []))[0].d as string;
@@ -277,7 +288,7 @@ async function renewMembership(id: string, b: any) {
     const start = c.membership_kind === 'monthly' && c.membership_ends && c.membership_ends > today ? c.membership_ends : today;
     if (b.ends_on <= start) return bad('dates_invalid');
     await sql`INSERT INTO memberships (client_id, gym_id, kind, starts_on, ends_on) VALUES (${id}, ${c.gym_id}, 'monthly', ${start}::date, ${b.ends_on}::date)`;
-    await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${id}, 'coach', 'membership_renewed', 'Gym membership renewed', ${JSON.stringify({ kind: 'monthly', starts_on: start, ends_on: b.ends_on })}::jsonb)`;
+    await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${id}, ${actor}, 'membership_renewed', 'Gym membership renewed', ${JSON.stringify({ kind: 'monthly', starts_on: start, ends_on: b.ends_on })}::jsonb)`;
     return json({ ok: true });
   }
   if (b.kind === 'entries') {
@@ -287,7 +298,7 @@ async function renewMembership(id: string, b: any) {
       ? (await sql`SELECT id FROM memberships WHERE client_id = ${id} ORDER BY created_at DESC LIMIT 1`)[0] : null;
     if (cur) await sql`UPDATE memberships SET entries_total = entries_total + ${b.entries_total} WHERE id = ${cur.id}`;
     else await sql`INSERT INTO memberships (client_id, gym_id, kind, starts_on, entries_total, entries_used, entry_rule) VALUES (${id}, ${c.gym_id}, 'entries', ${today}::date, ${b.entries_total}, 0, 'class_completed')`;
-    await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${id}, 'coach', 'membership_renewed', 'Gym membership renewed', ${JSON.stringify({ kind: 'entries', added: b.entries_total, extended: !!cur })}::jsonb)`;
+    await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${id}, ${actor}, 'membership_renewed', 'Gym membership renewed', ${JSON.stringify({ kind: 'entries', added: b.entries_total, extended: !!cur })}::jsonb)`;
     return json({ ok: true, extended: !!cur });
   }
   return bad('kind_invalid');
@@ -297,6 +308,7 @@ async function renewMembership(id: string, b: any) {
 export async function coachRoutes(req: Request, path: string, body: any): Promise<Response | null> {
   const user = await currentUser(req);
   if (!user || user.role !== 'coach') return bad('forbidden', 403);
+  await autoConfirmDue();
   const m = req.method;
   const url = new URL(req.url);
   let x: RegExpMatchArray | null;

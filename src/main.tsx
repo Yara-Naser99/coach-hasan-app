@@ -5,7 +5,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { I18n } from './lib/i18n';
 import Login from './pages/Login';
 import Setup, { LinkExpired } from './pages/Setup';
-import { Placeholder as ClientPlaceholder, Root } from './pages/Landing';
+import { Root } from './pages/Landing';
+import { ClientLayout, Home, Classes, Payments } from './client/App';
 import { CoachLayout, Placeholder, ToastProvider } from './coach/common';
 import Clients from './coach/Clients';
 import ClientForm from './coach/ClientForm';
@@ -21,7 +22,11 @@ createRoot(document.getElementById('root')!).render(
     <Route path="/coach/login" element={<Login coach />} />
     <Route path="/setup/:token" element={<Setup />} />
     <Route path="/link-expired" element={<LinkExpired />} />
-    <Route path="/home" element={<ClientPlaceholder role="client" />} />
+    <Route element={<ClientLayout />}>
+      <Route path="/home" element={<Home />} />
+      <Route path="/classes" element={<Classes />} />
+      <Route path="/payments" element={<Payments />} />
+    </Route>
     <Route path="/coach" element={<CoachLayout />}>
       <Route index element={<Navigate to="schedule" replace />} />
       <Route path="schedule" element={<Schedule />} />

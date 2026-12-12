@@ -97,3 +97,12 @@ html[dir=rtl] select.in2{background-position:left 14px center}
 .splash-track i{display:block;width:42%;height:100%;border-radius:2px;background:#4F9DFF;animation:splash-slide 1.1s ease-in-out infinite}
 @keyframes splash-slide{0%{transform:translateX(-100%)}100%{transform:translateX(240%)}}
 @media (prefers-reduced-motion:reduce){.splash-track i{animation:none;transform:translateX(0)}}
+
+/* ---------- trainee app (slice 6) ---------- */
+.card2.alert{background:#FFF1D6;border-color:#F5D08A}
+.bar{height:8px;border-radius:99px;background:#fff;overflow:hidden}
+.bar i{display:block;height:100%;background:#4F9DFF;border-radius:99px}
+.step{display:flex;gap:12px;align-items:flex-start}
+.step .n{width:28px;height:28px;border-radius:50%;background:#E3EDFF;color:#2F6FED;display:flex;align-items:center;justify-content:center;flex:none}
+body:has(.coach){background:#F4F6FB!important}
+.row .b2{flex:none}

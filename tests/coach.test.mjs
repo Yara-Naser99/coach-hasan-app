@@ -20,6 +20,7 @@ before(async () => {
   coach = cookieOf(await call('POST', '/api/auth/login', { ...DEMO_COACH, as: 'coach' }));
   trainee = cookieOf(await call('POST', '/api/auth/login', { username: 'bara', password: DEMO_TRAINEE_PASSWORD, as: 'client' }));
   gyms = (await get('/api/coach/settings')).gyms;
+  await db.query("UPDATE settings SET value = '720' WHERE key = 'auto_confirm_hours'"); // keep the sweep out of the way of tests that use past dates
 });
 
 test('coach endpoints refuse trainees and signed-out visitors', async () => {
@@ -123,6 +124,7 @@ test('settings: gyms, package types', async () => {
   assert.equal((await call('POST', '/api/coach/settings', { auto_confirm_hours: 24 }, coach)).status, 200);
   const s = await get('/api/coach/settings');
   assert.deepEqual([s.auto_confirm_hours, s.gyms.some((x) => x.name === 'Gold Gym 2')], [24, true]);
+  await db.query("UPDATE settings SET value = '720' WHERE key = 'auto_confirm_hours'");
 });
 
 test('log payment: updates paid/owed, refuses more than owed, a future date, no package, trainees', async () => {
@@ -216,8 +218,9 @@ test('classes: book, schedule, move, status', async () => {
   assert.equal((await done(k.id)).status, 400, 'a closed class cannot change');
   assert.equal((await call('POST', `/api/coach/classes/${k.id}/move`, { date: '2099-01-07', time: '10:00' }, coach)).status, 400);
   // a past scheduled class reads as pending
-  const past = await (await book(bara.id, '2020-01-01', '09:00')).json();
-  assert.equal((await get('/api/coach/schedule?from=2020-01-01&to=2020-01-01'))[0].status, 'pending');
+  const yday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const past = await (await book(bara.id, yday, '00:10')).json();
+  assert.equal((await get(`/api/coach/schedule?from=${yday}&to=${yday}`)).find((x) => x.id === past.id).status, 'pending');
   assert.equal((await done(past.id)).status, 200);
   assert.equal((await get(`/api/coach/clients/${bara.id}`)).classes_left, before - 1);
   // a cancelled class is not deducted and frees its slot
@@ -265,7 +268,9 @@ test('gym membership: renew monthly, entries by class completion, entries marked
   let y = await get(`/api/coach/clients/${yusuf.id}`);
   assert.deepEqual([y.membership_kind, y.entries_total, y.entries_used, y.membership_ends], ['entries', 2, 0, null]);
   const book = (d) => call('POST', '/api/coach/classes', { client_id: yusuf.id, date: d, time: '09:00' }, coach);
-  const k1 = await (await book('2020-04-01')).json(); const k2 = await (await book('2020-04-02')).json();
+  const yd = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const book2 = (t) => call('POST', '/api/coach/classes', { client_id: yusuf.id, date: yd, time: t }, coach);
+  const k1 = await (await book2('00:20')).json(); const k2 = await (await book2('00:30')).json();
   await call('POST', `/api/coach/classes/${k1.id}/status`, { status: 'completed' }, coach);
   y = await get(`/api/coach/clients/${yusuf.id}`); assert.equal(y.entries_used, 1);
   assert.equal((await book('2099-05-01')).status, 201, 'booking stays open while entries are left');
@@ -287,4 +292,44 @@ test('gym membership: renew monthly, entries by class completion, entries marked
   assert.equal((await call('POST', '/api/coach/classes', { client_id: abi.id, date: '2099-06-01', time: '09:00' }, coach)).status, 201);
   assert.equal((await renew(abi.id, { kind: 'weekly' })).status, 400);
   assert.equal((await call('POST', `/api/coach/clients/${abi.id}/membership`, { kind: 'monthly', ends_on: '2099-01-01' }, trainee)).status, 403);
+});
+
+test('trainee API: home, classes, payments, confirm a pending class, coach-only/limits', async () => {
+  assert.equal((await call('GET', '/api/client/home', null, coach)).status, 403);
+  assert.equal((await call('GET', '/api/client/home')).status, 403);
+  const home = await get('/api/client/home', trainee);
+  const left0 = home.package.left;
+  assert.equal(home.membership.kind, 'monthly');
+  // book a class in the past for Bara -> shows as pending, trainee confirms it
+  const id = (await get('/api/coach/clients')).find((c) => c.name.startsWith('Bara')).id;
+  const past = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10);
+  await db.query(`INSERT INTO classes (client_id, package_id, starts_at, status) SELECT client_id, id, $1::timestamptz, 'scheduled' FROM packages WHERE client_id = $2 ORDER BY created_at DESC LIMIT 1`, [past + 'T10:00:00Z', id]);
+  const h2 = await get('/api/client/home', trainee);
+  assert.equal(h2.pending.length, 1);
+  const k = h2.pending[0];
+  assert.equal((await call('POST', `/api/client/classes/${k.id}/confirm`, {}, trainee)).status, 200);
+  assert.equal((await call('POST', `/api/client/classes/${k.id}/confirm`, {}, trainee)).status, 400); // already closed
+  assert.equal((await get('/api/client/home', trainee)).package.left, left0 - 1);
+  const cl = await get('/api/client/classes', trainee);
+  assert.ok(cl.past.some((x) => x.id === k.id && x.status === 'completed'));
+  const pay = await get('/api/client/payments', trainee);
+  assert.ok(pay.log.length >= 1);
+  // another trainee cannot confirm a class that is not theirs
+  const tariq = cookieOf(await call('POST', '/api/auth/login', { username: 'tariq', password: DEMO_TRAINEE_PASSWORD, as: 'client' }));
+  await db.query(`INSERT INTO classes (client_id, package_id, starts_at, status) SELECT client_id, id, now() - interval '2 hours', 'scheduled' FROM packages WHERE client_id = $1 LIMIT 1`, [id]);
+  const p2 = (await get('/api/client/home', trainee)).pending[0];
+  assert.equal((await call('POST', `/api/client/classes/${p2.id}/confirm`, {}, tariq)).status, 404);
+  // renew monthly gym by self, entries refused
+  const m = await call('POST', '/api/client/membership', { kind: 'monthly', ends_on: '2099-01-01' }, trainee);
+  assert.equal(m.status, 200);
+  assert.equal((await call('POST', '/api/client/membership', { kind: 'entries', entries_total: 5 }, trainee)).status, 400);
+});
+
+test('classes nobody confirmed are auto-completed after the Settings hours', async () => {
+  await db.query("UPDATE settings SET value = '48' WHERE key = 'auto_confirm_hours'");
+  const id = (await get('/api/coach/clients')).find((c) => c.name.startsWith('Bara')).id;
+  const before = (await get('/api/client/home', trainee)).package.left;
+  await db.query(`INSERT INTO classes (client_id, package_id, starts_at, status) SELECT client_id, id, now() - interval '60 hours', 'scheduled' FROM packages WHERE client_id = $1 ORDER BY created_at DESC LIMIT 1`, [id]);
+  const after = (await get('/api/client/home', trainee)).package.left;
+  assert.equal(after, before - 1);
 });

@@ -1,5 +1,6 @@
 import { sql } from './db.ts';
 import { coachRoutes } from './coach.ts';
+import { clientRoutes } from './client.ts';
 import { currentUser } from './session.ts';
 import { hashPassword, verifyPassword, DUMMY_HASH, newToken, sha256, sessionCookie, readCookie, SESSION_DAYS } from './auth.ts';
 
@@ -101,5 +102,6 @@ export async function handle(req: Request): Promise<Response> {
   if (inv && m === 'GET' && !inv[2]) return inviteInfo(inv[1]);
   if (inv && m === 'POST' && inv[2]) return acceptInvite(inv[1], body);
   if (path.startsWith('/api/coach/')) { const r = await coachRoutes(req, path, body); if (r) return r; }
+  if (path.startsWith('/api/client/')) { const r = await clientRoutes(req, path, body); if (r) return r; }
   return json({ error: 'not_found' }, 404);
 }
