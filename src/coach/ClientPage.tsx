@@ -48,9 +48,8 @@ export default function ClientPage() {
             <div className="row"><div><b>{t(ent ? 'entriesMembership' : 'monthly')}</b>
               <p className="mutc">{ent ? t('entriesOf', { l: left, t: c.entries_total ?? 0 }) : <>{dmy(c.membership_starts!, false)} {lang === 'ar' ? '←' : '→'} {dmy(c.membership_ends!, false)}</>}</p></div>
               <button className="b2 pri" style={{ flex: 'none' }} onClick={() => setSheet('renew')}>{t('renew')}</button></div>
-            {ent && c.entry_rule === 'coach_marks' && <div className="row"><span className="mutc">{c.last_entry_on ? t('lastEntry', { d: dmy(c.last_entry_on, false) }) : ''}</span>
-              <button className="b2" style={{ flex: 'none' }} disabled={left <= 0} onClick={async () => { const r = await api(`/api/coach/clients/${c.id}/entry`, {}); if (r.ok) load(); }}>{t('markEntry')}</button></div>}
-            {ent && c.entry_rule === 'class_completed' && <p className="mutc">{t('entryAuto')}</p>}
+            {ent && !!c.last_entry_on && <p className="mutc">{t('lastEntry', { d: dmy(c.last_entry_on, false) })}</p>}
+            {ent && <p className="mutc">{t('entryAuto')}</p>}
           </div>; })()}
         <div className="card2">
           <h2 className="lbl">{t('payments')}</h2>

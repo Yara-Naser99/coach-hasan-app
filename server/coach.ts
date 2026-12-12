@@ -232,6 +232,7 @@ async function bookClass(b: any) {
   if (!cur || cur.archived) return bad('not_found', 404);
   if (!cur.package_id) return bad('no_package');
   if (cur.classes_total - cur.classes_booked <= 0) return bad('no_classes_left');
+  if (cur.membership_kind === 'entries' && (cur.entries_total ?? 0) - (cur.entries_used ?? 0) <= 0) return bad('no_entries_left');
   if ((await raw(`SELECT 1 FROM classes WHERE starts_at = ${LOCAL_TS('1', '2')} AND status <> 'cancelled'`, [b.date, b.time])).length) return bad('slot_taken', 409);
   const r = await raw(`INSERT INTO classes (client_id, package_id, gym_id, starts_at) VALUES ($1, $2, $3, ${LOCAL_TS('4', '5')}) RETURNING id`, [b.client_id, cur.package_id, cur.gym_id, b.date, b.time]);
   await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${b.client_id}, 'coach', 'class_booked', 'Class booked', ${JSON.stringify({ class_id: r[0].id, date: b.date, time: b.time })}::jsonb)`;
@@ -281,22 +282,17 @@ async function renewMembership(id: string, b: any) {
   }
   if (b.kind === 'entries') {
     if (!intIn(b.entries_total, 1, 500)) return bad('entries_invalid');
-    if (!['class_completed', 'coach_marks'].includes(b.entry_rule)) return bad('entries_invalid');
-    await sql`INSERT INTO memberships (client_id, gym_id, kind, starts_on, entries_total, entries_used, entry_rule) VALUES (${id}, ${c.gym_id}, 'entries', ${today}::date, ${b.entries_total}, 0, ${b.entry_rule})`;
-    await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${id}, 'coach', 'membership_renewed', 'Gym membership renewed', ${JSON.stringify({ kind: 'entries', entries_total: b.entries_total, entry_rule: b.entry_rule })}::jsonb)`;
-    return json({ ok: true });
+    // Entries left on the current pass carry over: the new ones are added on top. Otherwise a new pass starts.
+    const cur = c.membership_kind === 'entries' && (c.entries_total ?? 0) - (c.entries_used ?? 0) > 0
+      ? (await sql`SELECT id FROM memberships WHERE client_id = ${id} ORDER BY created_at DESC LIMIT 1`)[0] : null;
+    if (cur) await sql`UPDATE memberships SET entries_total = entries_total + ${b.entries_total} WHERE id = ${cur.id}`;
+    else await sql`INSERT INTO memberships (client_id, gym_id, kind, starts_on, entries_total, entries_used, entry_rule) VALUES (${id}, ${c.gym_id}, 'entries', ${today}::date, ${b.entries_total}, 0, 'class_completed')`;
+    await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${id}, 'coach', 'membership_renewed', 'Gym membership renewed', ${JSON.stringify({ kind: 'entries', added: b.entries_total, extended: !!cur })}::jsonb)`;
+    return json({ ok: true, extended: !!cur });
   }
   return bad('kind_invalid');
 }
 
-async function markEntry(id: string) {
-  const m = (await sql`SELECT id, entries_total, entries_used FROM memberships WHERE client_id = ${id} AND kind = 'entries' ORDER BY created_at DESC LIMIT 1`)[0];
-  if (!m) return bad('not_found', 404);
-  if (m.entries_used >= m.entries_total) return bad('no_entries_left');
-  await raw(`UPDATE memberships SET entries_used = entries_used + 1, last_entry_on = ${TODAY} WHERE id = $1`, [m.id]);
-  await sql`INSERT INTO history (client_id, actor, kind, summary, details) VALUES (${id}, 'coach', 'entry_used', 'Gym entry used', ${JSON.stringify({ used: m.entries_used + 1, total: m.entries_total })}::jsonb)`;
-  return json({ ok: true });
-}
 
 export async function coachRoutes(req: Request, path: string, body: any): Promise<Response | null> {
   const user = await currentUser(req);
@@ -316,14 +312,13 @@ export async function coachRoutes(req: Request, path: string, body: any): Promis
   if ((x = path.match(/^\/api\/coach\/classes\/([0-9a-f-]{36})\/(move|status)$/i)) && m === 'POST') return x[2] === 'move' ? moveClass(x[1], body) : setClassStatus(x[1], body);
 
   if (path === '/api/coach/clients') return m === 'GET' ? listClients(url) : m === 'POST' ? addClient(body) : null;
-  if ((x = path.match(/^\/api\/coach\/clients\/([0-9a-f-]{36})(?:\/(archive|restore|link|payments|packages|membership|entry))?$/i))) {
+  if ((x = path.match(/^\/api\/coach\/clients\/([0-9a-f-]{36})(?:\/(archive|restore|link|payments|packages|membership))?$/i))) {
     const id = x[1], action = x[2];
     if (!action) return m === 'GET' ? getClient(id) : m === 'POST' ? editClient(id, body) : null;
     if (m !== 'POST') return null;
     if (action === 'payments') return logPayment(id, body);
     if (action === 'packages') return newPackage(id, body);
     if (action === 'membership') return renewMembership(id, body);
-    if (action === 'entry') return markEntry(id);
     if (action === 'archive') return setArchived(id, true);
     if (action === 'restore') return setArchived(id, false);
     if (action === 'link') {

@@ -64,6 +64,8 @@ function BookSheet({ day, onClose, onSaved }: { day: string; onClose: () => void
   useEffect(() => { api('/api/coach/clients').then((r) => { if (r.ok) { const l = (r.data as Client[]).filter((c) => c.package_id); setClients(l); setCid((x) => x || l.find((c) => c.bookable > 0)?.id || l[0]?.id || ''); } }); }, []);
   const c = clients.find((x) => x.id === cid);
   const full = !!c && c.bookable <= 0;
+  const noEntries = !!c && c.membership_kind === 'entries' && (c.entries_total ?? 0) - (c.entries_used ?? 0) <= 0;
+  const blocked = full || noEntries;
   const afterGym = !!c?.membership_ends && date > c.membership_ends;
   async function save(e: FormEvent) {
     e.preventDefault(); setErr(''); setBusy(true);
@@ -76,15 +78,16 @@ function BookSheet({ day, onClose, onSaved }: { day: string; onClose: () => void
       <div className="fld2"><label htmlFor="bc">{t('clientL')}</label>
         <select id="bc" className="in2" value={cid} onChange={(e) => setCid(e.target.value)}>{clients.map((x) => <option key={x.id} value={x.id}>{x.name} · {t('nLeft', { n: x.bookable })}</option>)}</select></div>
       <div className="row" style={{ alignItems: 'flex-start' }}>
-        <div className="fld2"><label htmlFor="bd">{t('dateL')}</label><input id="bd" type="date" className="in2" value={date} onChange={(e) => setDate(e.target.value)} dir="ltr" required disabled={full} style={full ? { opacity: .45 } : undefined} /></div>
-        <div className="fld2"><label htmlFor="bt">{t('timeL')}</label><input id="bt" type="time" className="in2" value={time} onChange={(e) => setTime(e.target.value)} dir="ltr" required disabled={full} style={full ? { opacity: .45 } : undefined} /></div>
+        <div className="fld2"><label htmlFor="bd">{t('dateL')}</label><input id="bd" type="date" className="in2" value={date} onChange={(e) => setDate(e.target.value)} dir="ltr" required disabled={blocked} style={blocked ? { opacity: .45 } : undefined} /></div>
+        <div className="fld2"><label htmlFor="bt">{t('timeL')}</label><input id="bt" type="time" className="in2" value={time} onChange={(e) => setTime(e.target.value)} dir="ltr" required disabled={blocked} style={blocked ? { opacity: .45 } : undefined} /></div>
       </div>
       {full && <div className="err" role="alert">{t('noClassesNote', { n: c!.classes_total })}</div>}
-      {!full && afterGym && <div className="err" role="alert">{t('gymBeforeClass', { m: dmy(c!.membership_ends!, false) })}</div>}
+      {!full && noEntries && <div className="err" role="alert">{t('noEntriesNote')}</div>}
+      {!blocked && afterGym && <div className="err" role="alert">{t('gymBeforeClass', { m: dmy(c!.membership_ends!, false) })}</div>}
       {err && <div className="err" role="alert">{err}</div>}
       <div className="row">
-        <button className="b2 pri" disabled={busy || full || !cid}>{t('bookClass')}</button>
-        {full && <Link className="b2" to={`/coach/clients/${cid}`}>{t('newPackage')}</Link>}
+        <button className="b2 pri" disabled={busy || blocked || !cid}>{t('bookClass')}</button>
+        {blocked && <Link className="b2" to={`/coach/clients/${cid}`}>{t(full ? 'newPackage' : 'renew')}</Link>}
       </div>
     </form></Sheet>
   );
