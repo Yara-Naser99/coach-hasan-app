@@ -47,6 +47,8 @@ export function CoachLayout() {
   );
 }
 
+export const Skel = () => <>{[0, 1, 2].map((i) => <div key={i} className="skel" />)}</>;
+
 export function Placeholder({ title, text }: { title: Key; text: Key }) {
   const { t } = useI18n();
   return <><Header title={t(title)} /><div className="cmain"><p className="mutc">{t(text)}</p></div></>;

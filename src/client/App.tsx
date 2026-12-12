@@ -3,7 +3,7 @@ import { Navigate, NavLink, Outlet } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useI18n, type Key } from '../lib/i18n';
 import { addMonthIso, daysText, dmy, money, todayIso } from '../lib/format';
-import { Header, Sheet, useToast } from '../coach/common';
+import { Header, Sheet, Skel, useToast } from '../coach/common';
 import { Splash } from '../pages/Splash';
 
 const errText = (t: (k: Key) => string, code: string) => t(('err_' + code) as Key) || t('generic');
@@ -65,7 +65,7 @@ export function Home() {
   const { t, lang } = useI18n(); const { data: d, err, reload } = useLoad<any>('/api/client/home');
   const [renew, setRenew] = useState(false); const [guide, setGuide] = useState(false);
   if (err) return <><Header title={t('navHome')} /><Failed onRetry={reload} /></>;
-  if (!d) return <Header title={t('navHome')} />;
+  if (!d) return <><Header title={t('navHome')} /><div className="cmain"><Skel /></div></>;
   const m = d.membership, p = d.package;
   const expired = m && (m.kind === 'monthly' ? m.days_left < 0 : m.entries_used >= m.entries_total);
   const gymLine = !m ? t('cGymNone') : m.kind === 'entries' ? t('cGymEntries', { g: m.gym_name ?? '', n: Math.max(0, m.entries_total - m.entries_used) }) : expired ? t('cGymEnded', { g: m.gym_name ?? '', d: dmy(m.ends, false) }) : t('cGymEnds', { g: m.gym_name ?? '', d: dmy(m.ends, false) });
@@ -123,7 +123,7 @@ function InstallSheet({ onClose }: { onClose: () => void }) {
 export function Classes() {
   const { t, lang } = useI18n(); const { data: d, err, reload } = useLoad<any>('/api/client/classes');
   if (err) return <><Header title={t('navClasses')} /><Failed onRetry={reload} /></>;
-  if (!d) return <Header title={t('navClasses')} />;
+  if (!d) return <><Header title={t('navClasses')} /><div className="cmain"><Skel /></div></>;
   const p = d.package;
   return (
     <>
@@ -153,7 +153,7 @@ function ConfirmRow({ k, onDone }: { k: any; onDone: () => void }) {
 export function Payments() {
   const { t } = useI18n(); const { data: d, err, reload } = useLoad<any>('/api/client/payments');
   if (err) return <><Header title={t('navPayments')} /><Failed onRetry={reload} /></>;
-  if (!d) return <Header title={t('navPayments')} />;
+  if (!d) return <><Header title={t('navPayments')} /><div className="cmain"><Skel /></div></>;
   const p = d.package;
   return (
     <>

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { classWhen, dateOf, daysText, dmy, firstName, money } from '../lib/format';
-import { Header, type Client, type Settings } from './common';
+import { Header, Skel, type Client, type Settings } from './common';
 import { LinkSheet } from './Sheets';
 import { PackageSheet, PaymentSheet, ReminderSheet, RenewSheet } from './ClientSheets';
 
@@ -18,7 +18,7 @@ export default function ClientPage() {
   const load = () => api('/api/coach/clients/' + id).then((r) => (r.ok ? setC(r.data) : nav('/coach/clients')));
   useEffect(() => { load(); api('/api/coach/settings').then((r) => r.ok && setSettings(r.data)); }, [id]);
   const saved = () => { setSheet(null); load(); };
-  if (!c) return null;
+  if (!c) return <><Header /><div className="cmain"><Skel /></div></>;
   const soon = { disabled: true, title: t('laterSlice') } as const;
   const hasPkg = !!c.package_id;
   return (

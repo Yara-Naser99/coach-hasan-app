@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useI18n, type Key } from '../lib/i18n';
 import { addDaysIso, dmy, todayIso } from '../lib/format';
-import { Header, Sheet, useToast, type Client } from './common';
+import { Header, Sheet, useToast, type Client, Skel } from './common';
 
 type Cls = { id: string; client_id: string; client_name: string; gym_id: string | null; gym_name: string | null; day: string; time: string; status: string; session: number; classes_total: number };
 const ST: Record<string, [Key, string]> = { scheduled: ['stScheduled', ''], pending: ['stPending', 'warn'], completed: ['stCompleted', 'ok'], cancelled: ['stCancelled', ''] };
@@ -40,6 +40,7 @@ export default function Schedule() {
         <div className="row" style={{ gap: 6 }}>{days.map((d) => (
           <button key={d} className={'day' + (d === day ? ' on' : '')} onClick={() => setDay(d)} aria-pressed={d === day}>
             <span>{dayName(d, lang)}</span><b>{Number(d.slice(8))}</b>{d === todayIso() && <i className="dot" />}</button>))}</div>
+        {!rows && <Skel />}
         {rows && !shown.length && <p className="mutc" style={{ padding: '14px 4px' }}>{t('noClassesDay')}</p>}
         {shown.map((k) => { const [key, cls] = ST[k.status] ?? ST.scheduled; return (
           <div className="slot" key={k.id}><div className="time">{clock(k.time, lang)}</div>

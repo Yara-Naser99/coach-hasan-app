@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { daysText, money } from '../lib/format';
-import { Header, type Client } from './common';
+import { Header, type Client, Skel } from './common';
 import { InviteSheet } from './Sheets';
 import { useLocation, useNavigate } from 'react-router-dom';
 
@@ -24,6 +24,7 @@ export default function Clients() {
       <Header title={t('clients')} />
       <div className="cmain">
         <input className="in2" type="search" aria-label={t('searchClients')} placeholder={t('searchClients')} value={q} onChange={(e) => setQ(e.target.value)} />
+        {!rows && <Skel />}
         {rows?.map((c) => (
           <Link key={c.id} to={`/coach/clients/${c.id}`} className="card2" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1, minWidth: 0 }}>

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { dmy } from '../lib/format';
-import { Header, type Client } from './common';
+import { Header, type Client, Skel } from './common';
 
 export default function Archived() {
   const { t } = useI18n();
@@ -15,6 +15,7 @@ export default function Archived() {
     <>
       <Header left={<div><Link to="/coach/settings" className="back">‹ {t('settingsBack')}</Link><h1>{t('archivedClients')}</h1></div>} />
       <div className="cmain">
+        {!rows && <Skel />}
         {rows?.map((c) => (
           <div key={c.id} className="card2" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1, minWidth: 0 }}><b>{c.name}</b><p className="mutc">{[c.gym_name, c.archived_on && t('archivedOn', { d: dmy(c.archived_on, false) })].filter(Boolean).join(' · ')}</p></div>

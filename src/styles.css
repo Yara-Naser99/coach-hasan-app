@@ -106,3 +106,6 @@ html[dir=rtl] select.in2{background-position:left 14px center}
 .step .n{width:28px;height:28px;border-radius:50%;background:#E3EDFF;color:#2F6FED;display:flex;align-items:center;justify-content:center;flex:none}
 body:has(.coach){background:#F4F6FB!important}
 .row .b2{flex:none}
+
+.skel{height:78px;border-radius:22px;background:#E9EEF7;animation:skel 1.2s ease-in-out infinite}
+@keyframes skel{0%,100%{opacity:1}50%{opacity:.5}}

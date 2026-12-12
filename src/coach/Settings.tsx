@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useI18n, type Key } from '../lib/i18n';
 import { fromMinor, money, toMinor } from '../lib/format';
-import { Header, Sheet, type Settings } from './common';
+import { Header, Sheet, Skel, type Settings } from './common';
 
 type GymRow = Settings['gyms'][number]; type Pkg = Settings['package_types'][number];
 
@@ -60,7 +60,7 @@ export default function SettingsPage() {
   const [nArch, setNArch] = useState(0);
   const load = () => { api('/api/coach/settings').then((r) => r.ok && setS(r.data)); api('/api/coach/clients?archived=1').then((r) => r.ok && setNArch(r.data.length)); };
   useEffect(() => { load(); }, []);
-  if (!s) return null;
+  if (!s) return <><Header title={t('settings')} /><div className="cmain"><Skel /></div></>;
   const save = async (patch: object) => { await api('/api/coach/settings', patch); load(); };
   const closeAnd = () => { setGymSheet(null); setPkgSheet(null); load(); };
   return (
