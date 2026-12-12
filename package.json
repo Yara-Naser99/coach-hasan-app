@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "migrate": "node scripts/migrate.mjs",
     "seed:coach": "node scripts/seed-coach.mjs",
+    "seed:setup": "node scripts/seed-setup.mjs",
     "test": "node --test tests/*.test.mjs",
     "dev:api": "node --watch tests/e2e-server.mjs",
     "dev:web": "vite --host",
